@@ -68,6 +68,8 @@ Ces contrats permettent de travailler en parallèle. Sauf mention contraire, les
 | `GET` | `/posts/{id}/image` | Récupérer la photo d'une publication |
 | `GET` | `/posts?authors=1,2&limit=50` | Lister les publications d'un ou plusieurs auteurs, de la plus récente à la plus ancienne |
 
+`GET /posts` renvoie `{"posts": [...]}`. Chaque publication contient au moins `id`, `author_id`, `content`, `has_image` et `created_at` (ISO 8601 en UTC). Feed s'appuie sur ce format.
+
 ### Feed
 
 | Méthode | Route | Rôle |
@@ -76,6 +78,12 @@ Ces contrats permettent de travailler en parallèle. Sauf mention contraire, les
 | `DELETE` | `/follows/{user_id}` | Ne plus suivre un utilisateur |
 | `GET` | `/follows` | Lister ses abonnements |
 | `GET` | `/feed` | Obtenir son fil |
+
+Réponses de Feed :
+
+- `PUT` et `DELETE /follows/{user_id}` renvoient `204`. Suivre deux fois le même compte ne change rien ; se suivre soi-même renvoie `400`.
+- `GET /follows` renvoie `{"follows": [2, 5, 9]}`, la liste des identifiants suivis.
+- `GET /feed?limit=50` renvoie `{"posts": [...]}` au format de Posts, du plus récent au plus ancien, ou `503` si Posts ne répond pas dans les 3 secondes.
 
 Tous les services exposent aussi `GET /health`, sans authentification, pour les vérifications de santé.
 

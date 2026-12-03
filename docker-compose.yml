@@ -1,0 +1,44 @@
+services:
+  ui:
+    build: ./ui
+    env_file: .env
+    ports:
+      - "8000:5000"
+    depends_on:
+      - users
+      - posts
+      - feed
+
+  users:
+    build: ./users
+    env_file: .env
+    environment:
+      DB_PATH: /data/users.db
+    volumes:
+      - users-data:/data
+
+  posts:
+    build: ./posts
+    env_file: .env
+    environment:
+      DB_PATH: /data/posts.db
+      PHOTOS_DIR: /photos
+    volumes:
+      - posts-data:/data
+      - photos:/photos
+
+  feed:
+    build: ./feed
+    env_file: .env
+    environment:
+      DB_PATH: /data/feed.db
+    volumes:
+      - feed-data:/data
+    depends_on:
+      - posts
+
+volumes:
+  users-data:
+  posts-data:
+  feed-data:
+  photos:
