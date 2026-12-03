@@ -4,7 +4,26 @@ Projet de Cloud Computing, Polytech 2026-2027.
 
 Application de type réseau social, découpée en microservices : un utilisateur crée un compte, publie des textes et des photos, suit d'autres utilisateurs et consulte leurs publications dans un fil.
 
-> **État du projet :** cadrage. Ce dépôt contient l'architecture et l'organisation de l'équipe, pas encore de code.
+> **État du projet :** le socle Docker Compose et le service Feed sont en place. UI, Users et Posts ne sont encore que des squelettes qui répondent à `/health`.
+
+## Lancer le projet
+
+Il faut Docker et Docker Compose.
+
+```bash
+cp .env.example .env    # puis remplacer JWT_SECRET, par exemple par : python -c "import secrets; print(secrets.token_hex(32))"
+docker compose up --build
+```
+
+L'application est sur <http://localhost:8000>, seul port exposé. `docker compose down` arrête tout ; ajouter `-v` efface aussi les bases et les photos.
+
+Chaque service suit la même structure (`app.py`, `storage.py`, `auth.py`, `requirements.txt`, `Dockerfile`) et écoute sur le port `5000` dans son conteneur. Les squelettes de `ui/`, `users/` et `posts/` sont à remplacer par le vrai code en gardant `GET /health`.
+
+Pour lancer les tests de Feed sans rien installer :
+
+```bash
+docker run --rm -v "$PWD/feed:/app" -w /app python:3.12-slim sh -c "pip install -q -r requirements.txt pytest && python -m pytest -q"
+```
 
 ## Première version
 
@@ -61,10 +80,10 @@ Deux règles structurent le projet :
 ├── posts/       API des publications
 ├── feed/        API des abonnements et du fil
 ├── infra/       Infrastructure Terraform (étape cloud)
-└── docs/        Architecture et organisation
+├── docs/        Architecture et organisation
+├── docker-compose.yml
+└── .env.example Configuration d'exemple, sans véritable secret
 ```
-
-Les fichiers `docker-compose.yml` et `.env.example` seront ajoutés avec les premiers conteneurs.
 
 ## Documentation
 

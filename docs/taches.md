@@ -16,7 +16,7 @@ Ces règles sont fixées par la partie 3 dès la première séance, pour que les
 | --- | --- |
 | Port interne | Chaque service écoute sur le port `5000` dans son conteneur. Seul UI est exposé, sur `localhost:8000`. |
 | Adresses internes | `http://users:5000`, `http://posts:5000`, `http://feed:5000`, lues dans `USERS_URL`, `POSTS_URL` et `FEED_URL`. |
-| JWT | HS256, secret dans `JWT_SECRET`, champ `sub` contenant l'identifiant de l'utilisateur, champ `username`, expiration d'une heure. |
+| JWT | HS256, secret dans `JWT_SECRET`, champ `sub` contenant l'identifiant de l'utilisateur sous forme de chaîne (PyJWT refuse un nombre), champ `username`, expiration d'une heure. |
 | Vérification du jeton | Un module `auth.py` identique dans chaque service, fourni par la partie 1. |
 | Erreurs | Réponse JSON `{"error": "message"}` avec le code HTTP adapté (`400`, `401`, `403`, `404`, `409`, `503`). |
 | Stockage | Tous les accès aux données passent par `storage.py` dans chaque service. |
@@ -85,18 +85,18 @@ Ces règles sont fixées par la partie 3 dès la première séance, pour que les
 
 ### Socle commun (première séance)
 
-- [ ] Écrire `docker-compose.yml` avec les quatre services, un volume par base SQLite et un volume pour les photos.
-- [ ] Écrire `.env.example` (`JWT_SECRET`, `USERS_URL`, `POSTS_URL`, `FEED_URL`) sans véritable secret.
-- [ ] Fournir un squelette de service (`Dockerfile`, `requirements.txt`, `app.py` avec `/health`) que chacun reprend.
-- [ ] Documenter dans le README comment lancer le projet.
+- [x] Écrire `docker-compose.yml` avec les quatre services, un volume par base SQLite et un volume pour les photos.
+- [x] Écrire `.env.example` (`JWT_SECRET`, `USERS_URL`, `POSTS_URL`, `FEED_URL`) sans véritable secret.
+- [x] Fournir un squelette de service (`Dockerfile`, `requirements.txt`, `app.py` avec `/health`) que chacun reprend.
+- [x] Documenter dans le README comment lancer le projet.
 
 ### Feed
 
-- [ ] Créer l'application Flask et `storage.py` avec la table `follows` (clé composée `follower_id`, `followed_id`).
-- [ ] `PUT /follows/{user_id}` : idempotent, refuser de se suivre soi-même.
-- [ ] `DELETE /follows/{user_id}` et `GET /follows`.
-- [ ] `GET /feed` : lire les comptes suivis, appeler `GET /posts?authors=...` en transmettant le JWT, renvoyer le fil trié.
-- [ ] Délai d'expiration vers Posts et réponse `503` claire si Posts ne répond pas.
+- [x] Créer l'application Flask et `storage.py` avec la table `follows` (clé composée `follower_id`, `followed_id`).
+- [x] `PUT /follows/{user_id}` : idempotent, refuser de se suivre soi-même.
+- [x] `DELETE /follows/{user_id}` et `GET /follows`.
+- [x] `GET /feed` : lire les comptes suivis, appeler `GET /posts?authors=...` en transmettant le JWT, renvoyer le fil trié.
+- [x] Délai d'expiration vers Posts et réponse `503` claire si Posts ne répond pas.
 
 ### Intégration
 
