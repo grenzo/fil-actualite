@@ -242,3 +242,16 @@ def test_secrets_must_be_long_and_distinct():
         create_app({"SECRET_KEY": "court", "JWT_SECRET": secret})
     with pytest.raises(RuntimeError, match="différents"):
         create_app({"SECRET_KEY": secret, "JWT_SECRET": secret})
+
+
+def test_unimplemented_service_returns_unavailable_instead_of_a_page_not_found(
+    monkeypatch,
+):
+    response = requests.Response()
+    response.status_code = 404
+    response._content = b"<html>Not found</html>"
+    monkeypatch.setattr(requests.Session, "request", lambda *a, **k: response)
+    api = Services({"posts": "http://posts:5000"})
+    with pytest.raises(ServiceError, match="publications") as failure:
+        api.json("posts", "POST", "/posts", "token")
+    assert failure.value.status == 503

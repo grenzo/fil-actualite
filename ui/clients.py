@@ -67,12 +67,11 @@ class Services:
                             message = response.json().get("error")
                         except (ValueError, AttributeError):
                             message = None
-                        raise ServiceError(
-                            message
-                            if isinstance(message, str)
-                            else "La demande n'a pas pu aboutir.",
-                            response.status_code,
-                        )
+                        if not isinstance(message, str):
+                            raise ServiceError(
+                                f"Le service {LABELS[service]} est temporairement indisponible."
+                            )
+                        raise ServiceError(message, response.status_code)
                     yield response
         except requests.RequestException as error:
             raise ServiceError(
