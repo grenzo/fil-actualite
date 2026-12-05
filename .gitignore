@@ -13,6 +13,7 @@ instance/
 
 # Données locales
 *.db
+*.db-*
 *.sqlite3
 uploads/
 

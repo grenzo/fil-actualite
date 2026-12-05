@@ -1,0 +1,21 @@
+{
+  "users": {
+    "Version": "2012-10-17",
+    "Statement": [{
+      "Effect": "Allow",
+      "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"],
+      "Resource": ["${users_table_arn}", "${users_table_arn}/index/*"]
+    }]
+  },
+  "posts": {
+    "Version": "2012-10-17",
+    "Statement": [
+      {"Effect": "Allow", "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query"], "Resource": "${posts_table_arn}"},
+      {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject"], "Resource": "${photos_bucket_arn}/photos/*"}
+    ]
+  },
+  "feed": {
+    "Version": "2012-10-17",
+    "Statement": [{"Effect": "Allow", "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:DeleteItem", "dynamodb:Query"], "Resource": "${feed_table_arn}"}]
+  }
+}

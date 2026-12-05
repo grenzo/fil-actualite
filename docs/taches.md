@@ -25,31 +25,33 @@ Ces règles sont fixées par la partie 3 dès la première séance, pour que les
 
 ## Partie 1 : Alex (UI, Users, sécurité)
 
+L'implémentation locale est disponible sur `develop`, avec les contrats documentés dans [architecture.md](architecture.md). Les cases cochées correspondent au code couvert par les tests ; la relecture et la fusion restent à effectuer selon l'organisation de l'équipe. Users, UI et Feed sont vérifiés ensemble ; publications et photos sont vérifiées avec le simulateur du contrat Posts, à remplacer pour la validation finale avec Felipe. La préparation AWS est dans [securite.md](securite.md), sans déploiement.
+
 ### Users
 
-- [ ] Créer l'application Flask, son `Dockerfile` et `storage.py` avec la table `users` (SQLite).
-- [ ] `POST /register` : vérifier les champs, refuser un nom ou un email déjà pris (`409`), hacher le mot de passe.
-- [ ] `POST /login` : vérifier le mot de passe et renvoyer un JWT signé.
-- [ ] `PUT /me/password` : exiger l'ancien mot de passe avant de le changer.
-- [ ] `GET /users/{id}`, `GET /users?ids=1,2`, `GET /users?search=nom`, sans jamais renvoyer `password_hash`.
-- [ ] Écrire `auth.py` (décorateur qui vérifie le JWT et expose l'identifiant de l'utilisateur) et le transmettre à Felipe et Enzo **dès l'étape A**.
+- [x] Créer l'application Flask, son `Dockerfile` et `storage.py` avec la table `users` (SQLite).
+- [x] `POST /register` : vérifier les champs, refuser un nom ou un email déjà pris (`409`), hacher le mot de passe.
+- [x] `POST /login` : vérifier le mot de passe et renvoyer un JWT signé.
+- [x] `PUT /me/password` : exiger l'ancien mot de passe avant de le changer.
+- [x] `GET /users/{id}`, `GET /users?ids=1,2`, `GET /users?search=nom`, sans jamais renvoyer `password_hash`.
+- [x] Écrire `auth.py` (décorateur qui vérifie le JWT et expose l'identifiant de l'utilisateur) et le transmettre à Felipe et Enzo **dès l'étape A**.
 
 ### UI
 
-- [ ] Créer l'application Flask, les gabarits Jinja et le CSS.
-- [ ] Pages : inscription, connexion, déconnexion, changement de mot de passe.
-- [ ] Conserver le JWT dans un cookie `HttpOnly` et `SameSite=Lax`, puis l'ajouter dans l'en-tête `Authorization` des appels aux services.
-- [ ] Page d'accueil affichant le fil (Feed), avec les noms d'auteurs récupérés auprès de Users.
-- [ ] Page de profil : publications de l'utilisateur et bouton suivre ou ne plus suivre.
-- [ ] Formulaire de publication (texte et photo facultative) transmis à Posts.
-- [ ] Recherche d'utilisateurs et liste de ses abonnements.
-- [ ] Route qui relaie les photos depuis Posts, puisque le navigateur ne parle qu'à UI.
-- [ ] Délai d'expiration sur chaque appel et message clair si un service ne répond pas.
+- [x] Créer l'application Flask, les gabarits Jinja et le CSS.
+- [x] Pages : inscription, connexion, déconnexion, changement de mot de passe.
+- [x] Conserver le JWT dans un cookie `HttpOnly` et `SameSite=Lax`, puis l'ajouter dans l'en-tête `Authorization` des appels aux services.
+- [x] Page d'accueil affichant le fil (Feed), avec les noms d'auteurs récupérés auprès de Users.
+- [x] Page de profil : publications de l'utilisateur et bouton suivre ou ne plus suivre.
+- [x] Formulaire de publication (texte et photo facultative) transmis à Posts.
+- [x] Recherche d'utilisateurs et liste de ses abonnements.
+- [x] Route qui relaie les photos depuis Posts, puisque le navigateur ne parle qu'à UI.
+- [x] Délai d'expiration sur chaque appel et message clair si un service ne répond pas.
 
 ### Sécurité
 
-- [ ] Protéger les formulaires contre le CSRF.
-- [ ] Lire tous les secrets dans les variables d'environnement, rien en dur.
+- [x] Protéger les formulaires contre le CSRF.
+- [x] Lire tous les secrets dans les variables d'environnement, rien en dur.
 - [ ] Palier cloud : secret JWT dans Secrets Manager ou SSM, rôle IAM minimal par service, groupes de sécurité qui n'exposent que UI derrière le répartiteur de charge.
 
 **Résultat à vérifier :** je m'inscris, je me connecte, je change mon mot de passe et je me déconnecte, uniquement via `localhost:8000`.
