@@ -1,11 +1,14 @@
 import secrets
 import time
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 import jwt
 import pytest
 from werkzeug.security import check_password_hash
 
 from users.app import create_app
+from users.storage import Users
 
 PASSWORD = "un mot de passe solide"
 
@@ -191,3 +194,17 @@ def test_a_long_secret_is_required(tmp_path, monkeypatch):
     monkeypatch.delenv("JWT_SECRET", raising=False)
     with pytest.raises(RuntimeError, match="JWT_SECRET"):
         create_app({"JWT_SECRET": "court", "DB_PATH": str(tmp_path / "users.db")})
+
+
+def test_multiple_workers_can_initialize_the_same_database(tmp_path):
+    gate = Barrier(4)
+    path = tmp_path / "shared.db"
+
+    def initialize(_):
+        store = Users(path)
+        gate.wait(timeout=5)
+        store.init_db()
+        return store.by_id(1)
+
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        assert list(executor.map(initialize, range(4))) == [None] * 4

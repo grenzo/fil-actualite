@@ -27,7 +27,6 @@ class Users:
     def init_db(self):
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         with self.connection() as connection:
-            connection.execute("PRAGMA journal_mode=WAL")
             connection.execute("""
                 CREATE TABLE IF NOT EXISTS users (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
