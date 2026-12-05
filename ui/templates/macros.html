@@ -1,0 +1,15 @@
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}
+{% macro form_error(error) -%}{% if error %}<div class="notice error" role="alert">{{ error }}</div>{% endif %}{%- endmacro %}
+{% macro post_list(posts, empty_title, empty_text) %}
+<div class="post-list">
+{% for post in posts %}
+  <article class="card post">
+    <header class="post-header"><a class="avatar" href="{{ url_for('profile', user_id=post.author_id) }}" aria-label="Profil de {{ post.author.username }}">{{ post.author.username[:2]|upper }}</a><div><a class="post-author" href="{{ url_for('profile', user_id=post.author_id) }}">{{ post.author.username }}</a><time datetime="{{ post.created_at }}">{{ post.created_at|date_fr }}</time></div></header>
+    <p class="post-content">{{ post.content }}</p>
+    {% if post.has_image %}<img class="post-photo" src="{{ url_for('image', post_id=post.id) }}" alt="Photo publiée par {{ post.author.username }}" loading="lazy">{% endif %}
+  </article>
+{% else %}
+  <section class="card empty-state"><span class="empty-mark" aria-hidden="true">↗</span><h2>{{ empty_title }}</h2><p>{{ empty_text }}</p><a class="button secondary" href="{{ url_for('search') }}">Explorer les profils</a></section>
+{% endfor %}
+</div>
+{% endmacro %}

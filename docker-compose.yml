@@ -1,41 +1,68 @@
+x-healthcheck: &healthcheck
+  test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=2)"]
+  interval: 10s
+  timeout: 3s
+  retries: 5
+  start_period: 10s
+
 services:
   ui:
     build: ./ui
-    env_file: .env
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Générer .env avec python tools/configure.py}
+      UI_SECRET_KEY: ${UI_SECRET_KEY:?Générer .env avec python tools/configure.py}
+      USERS_URL: ${USERS_URL:-http://users:5000}
+      POSTS_URL: ${POSTS_URL:-http://posts:5000}
+      FEED_URL: ${FEED_URL:-http://feed:5000}
+      SERVICE_TIMEOUT: ${SERVICE_TIMEOUT:-5}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
     ports:
-      - "8000:5000"
+      - "127.0.0.1:8000:5000"
     depends_on:
-      - users
-      - posts
-      - feed
+      users:
+        condition: service_healthy
+      posts:
+        condition: service_healthy
+      feed:
+        condition: service_healthy
+    healthcheck: *healthcheck
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
 
   users:
     build: ./users
-    env_file: .env
     environment:
+      JWT_SECRET: ${JWT_SECRET:?Définir JWT_SECRET}
       DB_PATH: /data/users.db
     volumes:
       - users-data:/data
+    healthcheck: *healthcheck
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
 
   posts:
     build: ./posts
-    env_file: .env
     environment:
+      JWT_SECRET: ${JWT_SECRET:?Définir JWT_SECRET}
       DB_PATH: /data/posts.db
       PHOTOS_DIR: /photos
     volumes:
       - posts-data:/data
       - photos:/photos
+    healthcheck: *healthcheck
 
   feed:
     build: ./feed
-    env_file: .env
     environment:
+      JWT_SECRET: ${JWT_SECRET:?Définir JWT_SECRET}
+      POSTS_URL: ${POSTS_URL:-http://posts:5000}
       DB_PATH: /data/feed.db
     volumes:
       - feed-data:/data
     depends_on:
-      - posts
+      posts:
+        condition: service_healthy
+    healthcheck: *healthcheck
 
 volumes:
   users-data:

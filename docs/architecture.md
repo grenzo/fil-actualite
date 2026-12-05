@@ -81,6 +81,8 @@ Le JWT utilise HS256 et `JWT_SECRET` (au moins 32 octets aléatoires). `sub` est
 
 `GET /posts` renvoie `{"posts": [...]}`. Chaque publication contient au moins `id`, `author_id`, `content`, `has_image` et `created_at` (ISO 8601 en UTC). Feed s'appuie sur ce format.
 
+`POST /posts` reçoit un formulaire `multipart/form-data` : champ `content` (1 à 5 000 caractères) et fichier `photo` facultatif (JPEG, PNG ou WebP, au plus 5 Mio). La réponse attendue est `201` avec `{"post": {...}}`. L'auteur provient exclusivement du JWT. UI transmet le fichier ; Posts reste responsable de vérifier son contenu réel, de le renommer et de le stocker. `GET /posts/{id}/image` renvoie des octets avec le type MIME de l'image, ou `404` sans photo.
+
 ### Feed
 
 | Méthode | Route | Rôle |
@@ -97,6 +99,28 @@ Réponses de Feed :
 - `GET /feed?limit=50` renvoie `{"posts": [...]}` au format de Posts, du plus récent au plus ancien, ou `503` si Posts ne répond pas dans les 3 secondes.
 
 Tous les services exposent aussi `GET /health`, sans authentification, pour les vérifications de santé.
+
+### UI
+
+UI ne conserve aucune donnée métier et n'ouvre aucune base. Ses pages sont rendues côté serveur avec Jinja ; le navigateur n'appelle que UI.
+
+| Route navigateur | Usage | Appels internes |
+| --- | --- | --- |
+| `GET/POST /register` | Inscription | Users `/register` |
+| `GET/POST /login` | Connexion | Users `/login` |
+| `POST /logout` | Suppression du cookie JWT | Aucun |
+| `GET/POST /account/password` | Mot de passe | Users `/me/password` |
+| `GET /` | Fil avec noms d'auteurs | Feed `/feed`, Users `/users?ids=...` |
+| `GET /profiles/{id}` | Profil, publications et abonnement | Users, Posts et Feed |
+| `GET /search?q=...` | Recherche de profils | Users `/users?search=...` |
+| `GET /following` | Comptes suivis | Feed `/follows`, Users `/users?ids=...` |
+| `POST /profiles/{id}/follow` ou `/unfollow` | Ajouter ou retirer un abonnement | Feed `PUT/DELETE /follows/{id}` |
+| `GET/POST /publish` | Publication et photo facultative | Posts `/posts` |
+| `GET /posts/{id}/image` | Relais de photo authentifié | Posts `/posts/{id}/image` |
+
+Le JWT n'apparaît ni dans le HTML ni dans les URL. Il reste dans le cookie `access_token`, `HttpOnly`, `SameSite=Lax`, et est transmis explicitement par UI en en-tête `Authorization: Bearer ...`. Un second secret indépendant, `UI_SECRET_KEY`, signe la session des messages et de la protection CSRF. Tous les formulaires POST, y compris connexion et déconnexion, sont protégés. En HTTPS, `COOKIE_SECURE=true` active les cookies `Secure` et HSTS.
+
+Chaque appel HTTP a un délai de connexion de 2 secondes et un délai de lecture de `SERVICE_TIMEOUT` (5 secondes par défaut, supérieur aux 3 secondes de Feed). Les redirections des services ne sont pas suivies. Une panne ou une réponse invalide produit une page explicite avec le statut `503`. Le relais photo n'accepte que les trois types d'images prévus et arrête la lecture au-delà de 5 Mio. Les textes sont échappés automatiquement par Jinja.
 
 ## Modèle de données
 
