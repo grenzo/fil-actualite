@@ -1,0 +1,6 @@
+-r users/requirements.txt
+-r ui/requirements.txt
+-r feed/requirements.txt
+pytest>=8.3,<9
+waitress>=3.0,<4
+ruff>=0.17,<0.18

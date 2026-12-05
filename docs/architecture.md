@@ -60,6 +60,17 @@ Ces contrats permettent de travailler en parallèle. Sauf mention contraire, les
 | `GET` | `/users?ids=1,2` | Récupérer plusieurs profils |
 | `GET` | `/users?search=nom` | Rechercher un utilisateur |
 
+Corps et réponses de Users :
+
+- `POST /register` reçoit `{"username": "alex", "email": "alex@example.test", "password": "..."}` et renvoie `201` avec `{"user": {"id": 1, "username": "alex", "created_at": "..."}}`. Un nom ou un e-mail déjà pris renvoie `409`, sans distinction de casse.
+- Le nom contient 3 à 32 lettres, chiffres, points, tirets ou underscores. Le mot de passe contient 12 à 128 caractères ; il est haché avec scrypt. Les champs invalides renvoient `400`.
+- `POST /login` reçoit `{"username": "alex", "password": "..."}` ; le champ `username` accepte également l'e-mail. La réponse contient `token`, `token_type: "Bearer"`, `expires_in: 3600` et `user`. Un échec renvoie `401` avec le même message pour un compte inconnu ou un mot de passe incorrect.
+- `PUT /me/password` reçoit `{"old_password": "...", "new_password": "..."}` et renvoie `204`. L'ancien mot de passe est obligatoire. Les jetons déjà émis expirent normalement au bout d'une heure ; ce changement ne les révoque pas.
+- Un profil est enveloppé dans `{"user": {...}}`, une liste dans `{"users": [...]}`. Seuls `id`, `username` et `created_at` sont publics, jamais l'e-mail ou le hachage du mot de passe.
+- `ids` accepte de 1 à 100 identifiants positifs. `search` contient 1 à 64 caractères et renvoie au plus 50 profils. Les caractères `%` et `_` sont recherchés littéralement.
+
+Le JWT utilise HS256 et `JWT_SECRET` (au moins 32 octets aléatoires). `sub` est un identifiant décimal **sous forme de chaîne**, `username` est le nom du compte, `iat` la date d'émission et `exp` l'expiration après une heure. Tous les services utilisent le même `auth.py`. La source est `users/auth.py` ; `python tools/sync_auth.py` distribue ses copies et `--check` vérifie leur conformité. Le décorateur `require_auth` expose `g.user_id`, `g.username` et `g.token`.
+
 ### Posts
 
 | Méthode | Route | Rôle |
