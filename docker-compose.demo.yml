@@ -1,0 +1,7 @@
+# Simulation locale de Posts : données et photos perdues au redémarrage.
+# Les services Users, UI et Feed sont les vrais services du projet.
+services:
+  posts:
+    build:
+      context: .
+      dockerfile: tests/fixtures/Dockerfile.posts
