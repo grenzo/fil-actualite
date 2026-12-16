@@ -1,10 +1,19 @@
-
+import warnings
+from io import BytesIO
+from PIL import Image, UnidentifiedImageError
 import os
 import uuid
 from pathlib import Path
 
 PHOTOS_DIR = Path(os.environ.get("PHOTOS_DIR", "photos"))
 MAX_IMAGE_SIZE = 5 * 1024 * 1024
+MAX_IMAGE_PIXELS = 25_000_000
+
+PIL_FORMATS = {
+    "jpeg": "JPEG",
+    "png": "PNG",
+    "webp": "WEBP",
+}
 
 IMAGE_FORMATS = {
     "jpeg": (".jpg", "image/jpeg"),
@@ -22,6 +31,22 @@ def _detect_format(data):
         return "webp"
     return None
 
+def _validate_image(data, expected_format):
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(BytesIO(data)) as image:
+                if image.format != PIL_FORMATS[expected_format]:
+                    raise ValueError("Le contenu ne correspond pas au format annoncé.")
+                width, height = image.size
+                if width <= 0 or height <= 0:
+                    raise ValueError("Dimensions d'image invalides.")
+                if width * height > MAX_IMAGE_PIXELS:
+                    raise ValueError("Les dimensions de l'image sont trop importantes.")
+                image.load()
+
+    except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError, Image.DecompressionBombWarning,) as exc:
+        raise ValueError("Le fichier fourni n'est pas une image valide.") from exc
 
 def save_image(file):
     if file is None or not file.filename:
@@ -35,6 +60,7 @@ def save_image(file):
     image_format = _detect_format(data)
     if image_format is None:
         raise ValueError("Format invalide. Formats acceptés : JPEG, PNG et WebP.")
+    _validate_image(data, image_format)
 
     extension, _ = IMAGE_FORMATS[image_format]
     image_key = f"{uuid.uuid4().hex}{extension}"
