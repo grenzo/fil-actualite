@@ -1,0 +1,72 @@
+
+import os
+import uuid
+from pathlib import Path
+
+PHOTOS_DIR = Path(os.environ.get("PHOTOS_DIR", "photos"))
+MAX_IMAGE_SIZE = 5 * 1024 * 1024
+
+IMAGE_FORMATS = {
+    "jpeg": (".jpg", "image/jpeg"),
+    "png": (".png", "image/png"),
+    "webp": (".webp", "image/webp"),
+}
+
+
+def _detect_format(data):
+    if data.startswith(b"\xff\xd8\xff"):
+        return "jpeg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if (len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"):
+        return "webp"
+    return None
+
+
+def save_image(file):
+    if file is None or not file.filename:
+        raise ValueError("Aucun fichier fourni.")
+    data = file.stream.read(MAX_IMAGE_SIZE + 1)
+
+    if not data:
+        raise ValueError("L'image est vide.")
+    if len(data) > MAX_IMAGE_SIZE:
+        raise ValueError("L'image ne peut pas dépasser 5 Mio.")
+    image_format = _detect_format(data)
+    if image_format is None:
+        raise ValueError("Format invalide. Formats acceptés : JPEG, PNG et WebP.")
+
+    extension, _ = IMAGE_FORMATS[image_format]
+    image_key = f"{uuid.uuid4().hex}{extension}"
+    PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
+    image_path = PHOTOS_DIR / image_key
+
+    with image_path.open("xb") as image_file:
+        image_file.write(data)
+
+    return image_key
+
+
+def get_image_path(image_key):
+    if not isinstance(image_key, str):
+        return None
+    if not image_key or Path(image_key).name != image_key:
+        return None
+    
+    image_path = PHOTOS_DIR / image_key
+    if not image_path.is_file():
+        return None
+    return image_path
+
+
+def get_image_mimetype(image_key):
+    for extension, mimetype in ((".jpg", "image/jpeg"), (".png", "image/png"), (".webp", "image/webp"),):
+        if image_key.endswith(extension):
+            return mimetype
+    return None
+
+
+def delete_image(image_key):
+    image_path = get_image_path(image_key)
+    if image_path is not None:
+        image_path.unlink(missing_ok=True)
