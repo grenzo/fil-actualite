@@ -13,7 +13,7 @@ Réaliser un petit réseau social découpé en microservices, d'abord en local a
 | Comptes | Inscription, connexion, déconnexion, changement de mot de passe |
 | Publications | Texte de 1 à 5 000 caractères, photo facultative (JPEG, PNG, WebP, 5 Mo maximum) |
 | Profils | Page de profil avec les publications de l'utilisateur |
-| Recherche | Recherche d'utilisateurs par nom |
+| Recherche | Recherche d'utilisateurs par nom et de mots dans les publications |
 | Abonnements | Suivre et ne plus suivre, liste de ses abonnements |
 | Fil | Publications des comptes suivis, de la plus récente à la plus ancienne, avec les photos |
 

@@ -30,7 +30,7 @@ Chaque service est un paquet Python (`app.py` avec `create_app()`, `storage.py`,
 1. Sur <http://localhost:8000/register>, créer un compte A (mot de passe de 12 à 128 caractères), puis se connecter : le fil authentifié apparaît.
 2. Dans « Mot de passe », vérifier qu'un ancien mot de passe incorrect est refusé, puis changer le mot de passe. Après déconnexion, seul le nouveau fonctionne.
 3. Se déconnecter, créer un compte B et publier un texte avec une photo JPEG, PNG ou WebP de moins de 5 Mo, puis un second texte. Les deux apparaissent sur le profil de B, avec la photo.
-4. Revenir sur A, rechercher B dans « Explorer » et cliquer sur « Suivre ». B apparaît dans « Mes abonnements ».
+4. Revenir sur A, rechercher B dans « Explorer » et cliquer sur « Suivre ». B apparaît dans « Mes abonnements ». Chercher un mot d'une publication de B dans « Explorer » : elle apparaît sous « Publications ».
 5. Dans « Mon fil », les deux textes de B apparaissent du plus récent au plus ancien, avec la photo.
 6. « Ne plus suivre » B : ses publications disparaissent du fil de A.
 7. Après déconnexion, <http://localhost:8000/> redirige vers la connexion.

@@ -78,12 +78,15 @@ Le JWT utilise HS256 et `JWT_SECRET` (au moins 32 octets aléatoires). `sub` est
 | `POST` | `/posts` | Créer une publication, avec une photo facultative |
 | `GET` | `/posts/{id}/image` | Récupérer la photo d'une publication |
 | `GET` | `/posts?authors=1,2&limit=50` | Lister les publications d'un ou plusieurs auteurs, de la plus récente à la plus ancienne |
+| `GET` | `/posts/search?q=mot&limit=20` | Chercher un mot dans le texte des publications, sans tenir compte de la casse |
 
 `GET /posts` renvoie `{"posts": [...]}`. Chaque publication contient au moins `id`, `author_id`, `content`, `has_image` et `created_at` (ISO 8601 en UTC). Feed s'appuie sur ce format.
 
 `POST /posts` reçoit un formulaire `multipart/form-data` : champ `content` (1 à 5 000 caractères après suppression des espaces de bord) et fichier `photo` facultatif (JPEG, PNG ou WebP, au plus 5 Mo et 25 mégapixels). La réponse est `201` avec `{"post": {...}}` et l'en-tête `Location`. L'auteur provient exclusivement du JWT. Posts reconnaît le format à la signature du fichier, puis le décode entièrement avec Pillow : un fichier corrompu ou déguisé est refusé avec `400`, sans rien stocker. La photo est enregistrée sous un nom UUID. `GET /posts/{id}/image` renvoie ses octets avec le type MIME de l'image, ou `404` sans photo.
 
 `GET /posts` exige `authors` (1 à 100 identifiants positifs) ; `limit` va de 1 à 100, 50 par défaut. Toute autre valeur renvoie `400`.
+
+`GET /posts/search` exige `q` (1 à 64 caractères) et renvoie au plus `limit` publications (20 par défaut), les plus récentes d'abord, au même format. La comparaison ignore la casse, accents compris. Sur DynamoDB, la recherche parcourt la table (`Scan`) et s'arrête dès que la limite est atteinte.
 
 ### Feed
 
@@ -115,7 +118,7 @@ UI ne conserve aucune donnée métier et n'ouvre aucune base. Ses pages sont ren
 | `GET/POST /account/password` | Mot de passe | Users `/me/password` |
 | `GET /` | Fil avec noms d'auteurs | Feed `/feed`, Users `/users?ids=...` |
 | `GET /profiles/{id}` | Profil, publications et abonnement | Users, Posts et Feed |
-| `GET /search?q=...` | Recherche de profils | Users `/users?search=...` |
+| `GET /search?q=...` | Recherche de profils et de publications | Users `/users?search=...`, Posts `/posts/search?q=...` |
 | `GET /following` | Comptes suivis | Feed `/follows`, Users `/users?ids=...` |
 | `POST /profiles/{id}/follow` ou `/unfollow` | Ajouter ou retirer un abonnement | Feed `PUT/DELETE /follows/{id}` |
 | `GET/POST /publish` | Publication et photo facultative | Posts `/posts` |
