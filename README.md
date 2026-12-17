@@ -143,7 +143,8 @@ Deux règles structurent le projet :
 - [Architecture détaillée](docs/architecture.md)
 - [Organisation de l'équipe](docs/organisation.md)
 - [Répartition des tâches](docs/taches.md)
-- [Sécurité et préparation AWS](docs/securite.md)
+- [Sécurité et AWS](docs/securite.md)
+- [Rapport de projet](docs/rapport.md)
 
 ## Équipe
 
