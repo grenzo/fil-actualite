@@ -1,0 +1,5 @@
+flask~=3.1
+gunicorn~=23.0
+pyjwt~=2.10
+pillow>=11,<13
+boto3~=1.35

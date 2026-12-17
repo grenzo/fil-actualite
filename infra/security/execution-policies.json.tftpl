@@ -1,0 +1,18 @@
+{
+  "ui": {
+    "Version": "2012-10-17",
+    "Statement": [{"Effect": "Allow", "Action": "secretsmanager:GetSecretValue", "Resource": ["${jwt_secret_arn}", "${ui_secret_arn}"]}]
+  },
+  "users": {
+    "Version": "2012-10-17",
+    "Statement": [{"Effect": "Allow", "Action": "secretsmanager:GetSecretValue", "Resource": "${jwt_secret_arn}"}]
+  },
+  "posts": {
+    "Version": "2012-10-17",
+    "Statement": [{"Effect": "Allow", "Action": "secretsmanager:GetSecretValue", "Resource": "${jwt_secret_arn}"}]
+  },
+  "feed": {
+    "Version": "2012-10-17",
+    "Statement": [{"Effect": "Allow", "Action": "secretsmanager:GetSecretValue", "Resource": "${jwt_secret_arn}"}]
+  }
+}

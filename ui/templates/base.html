@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>{% block title %}Fil d'actualité{% endblock %} · Fil</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#content">Aller au contenu</a>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('home') }}" aria-label="Fil, accueil"><span class="brand-mark" aria-hidden="true">f.</span> fil<span class="brand-dot">/</span></a>
+    <span class="tagline">Les nouvelles de vos liens.</span>
+    {% if g.user %}
+    <a class="account-link" href="{{ url_for('profile', user_id=g.user.id) }}"><span class="avatar small">{{ g.user.username[:2]|upper }}</span><span>{{ g.user.username }}</span></a>
+    {% else %}
+    <nav class="auth-nav" aria-label="Compte"><a href="{{ url_for('login') }}">Se connecter</a><a class="button compact" href="{{ url_for('register') }}">Créer un compte</a></nav>
+    {% endif %}
+  </header>
+  <div class="layout{% if not g.user %} anonymous{% endif %}">
+    {% if g.user %}
+    <aside class="sidebar">
+      <p class="eyebrow">VOTRE ESPACE</p>
+      <nav aria-label="Navigation principale">
+        {% for endpoint, label, symbol in [('home', 'Mon fil', '01'), ('search', 'Explorer', '02'), ('following', 'Mes abonnements', '03')] %}
+        <a class="nav-link{% if request.endpoint == endpoint %} active{% endif %}" href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}><span aria-hidden="true">{{ symbol }}</span>{{ label }}</a>
+        {% endfor %}
+        <a class="button compose-link" href="{{ url_for('publish') }}">＋ Nouvelle publication</a>
+      </nav>
+      <div class="sidebar-footer"><a href="{{ url_for('password') }}">Mot de passe</a><form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="text-button" type="submit">Se déconnecter</button></form></div>
+    </aside>
+    {% endif %}
+    <main id="content" class="main" tabindex="-1">
+      {% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}<div class="notice {{ category }}" role="status">{{ message }}</div>{% endfor %}{% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  <footer class="site-footer">Un espace pour partager et garder le lien.</footer>
+</body>
+</html>

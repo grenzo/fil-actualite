@@ -60,6 +60,17 @@ Ces contrats permettent de travailler en parallèle. Sauf mention contraire, les
 | `GET` | `/users?ids=1,2` | Récupérer plusieurs profils |
 | `GET` | `/users?search=nom` | Rechercher un utilisateur |
 
+Corps et réponses de Users :
+
+- `POST /register` reçoit `{"username": "alex", "email": "alex@example.test", "password": "..."}` et renvoie `201` avec `{"user": {"id": 1, "username": "alex", "created_at": "..."}}`. Un nom ou un e-mail déjà pris renvoie `409`, sans distinction de casse.
+- Le nom contient 3 à 32 lettres, chiffres, points, tirets ou underscores. Le mot de passe contient 12 à 128 caractères ; il est haché avec scrypt. Les champs invalides renvoient `400`.
+- `POST /login` reçoit `{"username": "alex", "password": "..."}` ; le champ `username` accepte également l'e-mail. La réponse contient `token`, `token_type: "Bearer"`, `expires_in: 3600` et `user`. Un échec renvoie `401` avec le même message pour un compte inconnu ou un mot de passe incorrect.
+- `PUT /me/password` reçoit `{"old_password": "...", "new_password": "..."}` et renvoie `204`. L'ancien mot de passe est obligatoire. Les jetons déjà émis expirent normalement au bout d'une heure ; ce changement ne les révoque pas.
+- Un profil est enveloppé dans `{"user": {...}}`, une liste dans `{"users": [...]}`. Seuls `id`, `username` et `created_at` sont publics, jamais l'e-mail ou le hachage du mot de passe.
+- `ids` accepte de 1 à 100 identifiants positifs. `search` contient 1 à 64 caractères et renvoie au plus 50 profils. Les caractères `%` et `_` sont recherchés littéralement.
+
+Le JWT utilise HS256 et `JWT_SECRET` (au moins 32 octets aléatoires). `sub` est un identifiant décimal **sous forme de chaîne**, `username` est le nom du compte, `iat` la date d'émission et `exp` l'expiration après une heure. Tous les services utilisent le même `auth.py`. La source est `users/auth.py` ; `python tools/sync_auth.py` distribue ses copies et `--check` vérifie leur conformité. Le décorateur `require_auth` expose `g.user_id`, `g.username` et `g.token`.
+
 ### Posts
 
 | Méthode | Route | Rôle |
@@ -67,6 +78,12 @@ Ces contrats permettent de travailler en parallèle. Sauf mention contraire, les
 | `POST` | `/posts` | Créer une publication, avec une photo facultative |
 | `GET` | `/posts/{id}/image` | Récupérer la photo d'une publication |
 | `GET` | `/posts?authors=1,2&limit=50` | Lister les publications d'un ou plusieurs auteurs, de la plus récente à la plus ancienne |
+
+`GET /posts` renvoie `{"posts": [...]}`. Chaque publication contient au moins `id`, `author_id`, `content`, `has_image` et `created_at` (ISO 8601 en UTC). Feed s'appuie sur ce format.
+
+`POST /posts` reçoit un formulaire `multipart/form-data` : champ `content` (1 à 5 000 caractères après suppression des espaces de bord) et fichier `photo` facultatif (JPEG, PNG ou WebP, au plus 5 Mo et 25 mégapixels). La réponse est `201` avec `{"post": {...}}` et l'en-tête `Location`. L'auteur provient exclusivement du JWT. Posts reconnaît le format à la signature du fichier, puis le décode entièrement avec Pillow : un fichier corrompu ou déguisé est refusé avec `400`, sans rien stocker. La photo est enregistrée sous un nom UUID. `GET /posts/{id}/image` renvoie ses octets avec le type MIME de l'image, ou `404` sans photo.
+
+`GET /posts` exige `authors` (1 à 100 identifiants positifs) ; `limit` va de 1 à 100, 50 par défaut. Toute autre valeur renvoie `400`.
 
 ### Feed
 
@@ -77,7 +94,36 @@ Ces contrats permettent de travailler en parallèle. Sauf mention contraire, les
 | `GET` | `/follows` | Lister ses abonnements |
 | `GET` | `/feed` | Obtenir son fil |
 
+Réponses de Feed :
+
+- `PUT` et `DELETE /follows/{user_id}` renvoient `204`. Suivre deux fois le même compte ne change rien ; se suivre soi-même renvoie `400`.
+- `GET /follows` renvoie `{"follows": [2, 5, 9]}`, la liste des identifiants suivis.
+- `GET /feed?limit=50` renvoie `{"posts": [...]}` au format de Posts, du plus récent au plus ancien, ou `503` si Posts ne répond pas dans les 3 secondes. `limit` va de 1 à 100.
+- Un compte suit au plus 100 comptes, la limite d'auteurs de `GET /posts` ; au-delà, `PUT /follows/{user_id}` renvoie `400`.
+
 Tous les services exposent aussi `GET /health`, sans authentification, pour les vérifications de santé.
+
+### UI
+
+UI ne conserve aucune donnée métier et n'ouvre aucune base. Ses pages sont rendues côté serveur avec Jinja ; le navigateur n'appelle que UI.
+
+| Route navigateur | Usage | Appels internes |
+| --- | --- | --- |
+| `GET/POST /register` | Inscription | Users `/register` |
+| `GET/POST /login` | Connexion | Users `/login` |
+| `POST /logout` | Suppression du cookie JWT | Aucun |
+| `GET/POST /account/password` | Mot de passe | Users `/me/password` |
+| `GET /` | Fil avec noms d'auteurs | Feed `/feed`, Users `/users?ids=...` |
+| `GET /profiles/{id}` | Profil, publications et abonnement | Users, Posts et Feed |
+| `GET /search?q=...` | Recherche de profils | Users `/users?search=...` |
+| `GET /following` | Comptes suivis | Feed `/follows`, Users `/users?ids=...` |
+| `POST /profiles/{id}/follow` ou `/unfollow` | Ajouter ou retirer un abonnement | Feed `PUT/DELETE /follows/{id}` |
+| `GET/POST /publish` | Publication et photo facultative | Posts `/posts` |
+| `GET /posts/{id}/image` | Relais de photo authentifié | Posts `/posts/{id}/image` |
+
+Le JWT n'apparaît ni dans le HTML ni dans les URL. Il reste dans le cookie `access_token`, `HttpOnly`, `SameSite=Lax`, et est transmis explicitement par UI en en-tête `Authorization: Bearer ...`. Un second secret indépendant, `UI_SECRET_KEY`, signe la session des messages et de la protection CSRF. Tous les formulaires POST, y compris connexion et déconnexion, sont protégés. En HTTPS, `COOKIE_SECURE=true` active les cookies `Secure` et HSTS.
+
+Chaque appel HTTP a un délai de connexion de 2 secondes et un délai de lecture de `SERVICE_TIMEOUT` (5 secondes par défaut, supérieur aux 3 secondes de Feed). Les redirections des services ne sont pas suivies. Une panne ou une réponse invalide produit une page explicite avec le statut `503`. Le relais photo n'accepte que les trois types d'images prévus et arrête la lecture au-delà de 5 Mio. Les textes sont échappés automatiquement par Jinja.
 
 ## Modèle de données
 
@@ -87,13 +133,15 @@ Posts.posts     id, author_id, content, image_key, created_at
 Feed.follows    follower_id, followed_id, created_at
 ```
 
-Pour DynamoDB, les tables seront conçues à partir de ces accès :
+Chaque `storage.py` propose deux classes de même interface : SQLite en local, DynamoDB sur AWS. La variable `USERS_TABLE`, `POSTS_TABLE` ou `FEED_TABLE` choisit DynamoDB ; de même, `PHOTOS_BUCKET` fait passer `posts/images.py` du dossier local à S3.
 
-| Service | Accès principal | Remarque |
+| Table | Clés | Accès |
 | --- | --- | --- |
-| Users | Par `id` et par `username` | Index secondaire pour la connexion |
-| Posts | Par `author_id`, trié par `created_at` | Clé de partition et clé de tri |
-| Feed | Par `follower_id` | Clé composée avec `followed_id` |
+| Users | `pk` seule : `user#<id>`, `username#<nom>`, `email#<adresse>`, `counter` | Création en transaction : le profil et les réservations du nom et de l'e-mail sont écrits ensemble ou pas du tout, ce qui garantit l'unicité. Identifiants issus d'un compteur atomique. Recherche par `Scan` filtré, borné à 50 résultats |
+| Posts | Partition `author_id`, tri `created_at` ; index `by-id` sur `id` | Une requête par auteur, triée par date, puis fusion ; l'index sert à retrouver la photo d'une publication. Identifiant numérique : millisecondes depuis 2020 suivies de 20 bits aléatoires |
+| Feed | Partition `follower_id`, tri `followed_id` | Une requête lit tous les abonnements d'un compte ; la clé composée rend « suivre » idempotent |
+
+Les photos sont stockées dans un bucket S3 privé, sous le préfixe `photos/`. Seul Posts y accède ; UI relaie les octets au navigateur.
 
 ## Version AWS
 
@@ -123,7 +171,7 @@ flowchart LR
     Q -.-> F
 ```
 
-Le répartiteur de charge et le schéma final sont à confirmer selon les consignes du cours.
+Cette architecture est décrite dans `infra/` (voir [infra/README.md](../infra/README.md)). Les appels internes passent par la découverte de services Cloud Map (`http://posts.fil-actualite.internal:5000`, etc.). La version événementielle avec SQS reste optionnelle.
 
 ## Évolution du fil
 
