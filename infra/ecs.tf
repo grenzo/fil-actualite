@@ -35,7 +35,7 @@ resource "aws_ecs_cluster" "main" {
 
   setting {
     name  = "containerInsights"
-    value = "enabled"
+    value = "disabled" # Container Insights est facturé : désactivé pour rester dans le budget
   }
 }
 
