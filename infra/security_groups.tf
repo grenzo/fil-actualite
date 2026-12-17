@@ -39,14 +39,23 @@ resource "aws_vpc_security_group_egress_rule" "service" {
 }
 
 locals {
-  # Qui peut appeler qui, sur le port 5000.
-  allowed_callers = {
-    "ui-from-alb"     = { target = "ui", source = aws_security_group.alb.id }
-    "users-from-ui"   = { target = "users", source = aws_security_group.service["ui"].id }
-    "feed-from-ui"    = { target = "feed", source = aws_security_group.service["ui"].id }
-    "posts-from-ui"   = { target = "posts", source = aws_security_group.service["ui"].id }
-    "posts-from-feed" = { target = "posts", source = aws_security_group.service["feed"].id }
-  }
+  # Qui peut entrer dans chaque service, sur le port 5000 : directement avec Cloud Map,
+  # ou uniquement via le répartiteur interne, qui filtre lui-même les appelants.
+  allowed_callers = merge(
+    { "ui-from-alb" = { target = "ui", source = aws_security_group.alb.id } },
+    {
+      for key, call in local.internal_calls : key => {
+        target = call.target
+        source = aws_security_group.service[call.caller].id
+      } if local.cloud_map
+    },
+    {
+      for name in local.internal_services : "${name}-from-internal-alb" => {
+        target = name
+        source = aws_security_group.internal_alb[0].id
+      } if !local.cloud_map
+    },
+  )
 }
 
 resource "aws_vpc_security_group_ingress_rule" "service" {

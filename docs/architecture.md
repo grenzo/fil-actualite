@@ -171,7 +171,7 @@ flowchart LR
     Q -.-> F
 ```
 
-Cette architecture est décrite dans `infra/` (voir [infra/README.md](../infra/README.md)). Les appels internes passent par la découverte de services Cloud Map (`http://posts.fil-actualite.internal:5000`, etc.). La version événementielle avec SQS reste optionnelle.
+Cette architecture est décrite dans `infra/` (voir [infra/README.md](../infra/README.md)). Les appels internes passent par la découverte de services Cloud Map (`http://posts.fil-actualite.internal:5000`, etc.) ou, sur AWS Academy qui interdit Cloud Map, par un répartiteur de charge interne avec un port par service. La version événementielle avec SQS reste optionnelle.
 
 ## Évolution du fil
 

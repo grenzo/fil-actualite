@@ -4,13 +4,13 @@ Projet de Cloud Computing, Polytech 2026-2027.
 
 Application de type réseau social, découpée en microservices : un utilisateur crée un compte, publie des textes et des photos, suit d'autres utilisateurs et consulte leurs publications dans un fil.
 
-> **État du projet :** la première version fonctionne de bout en bout en local avec les quatre vrais services (comptes, publications avec photo, abonnements, fil). Chaque service sait aussi utiliser DynamoDB et S3, et `infra/` décrit le déploiement complet sur AWS (ECS Fargate, répartiteur de charge, Cloud Map, Secrets Manager).
+> **État du projet :** la première version fonctionne de bout en bout en local avec les quatre vrais services (comptes, publications avec photo, abonnements, fil). Chaque service sait aussi utiliser DynamoDB et S3, et `infra/` décrit le déploiement complet sur AWS (ECS Fargate, répartiteurs de charge, DynamoDB, S3, Secrets Manager), testé sur un compte AWS Academy.
 
 | Partie | Contenu | État |
 | --- | --- | --- |
 | UI, Users, sécurité (Alex) | Pages, comptes, JWT, CSRF, cookies, relais des photos | Fait, testé ; adaptateur DynamoDB de Users ajouté |
 | Posts, photos (Felipe) | Publications, validation réelle des images, stockage local ou S3 | Fait, testé, réécrit sur la structure commune |
-| Feed, infrastructure, intégration (Enzo) | Abonnements, fil, Compose, Terraform, CI | Fait, testé ; Terraform validé, pas encore appliqué |
+| Feed, infrastructure, intégration (Enzo) | Abonnements, fil, Compose, Terraform, CI | Fait, testé ; déployé et testé sur AWS Academy |
 
 ## Lancer le projet
 
@@ -69,7 +69,7 @@ Il faut Terraform 1.11 ou plus, l'AWS CLI configurée et Docker. Le script crée
 ```bash
 cd infra
 ./deploy.sh                                              # compte AWS classique
-./deploy.sh -var lab_role_arn=arn:aws:iam::<compte>:role/LabRole   # AWS Academy
+# AWS Academy : voir infra/README.md (région, LabRole, bucket, répartiteur interne)
 ```
 
 L'adresse de l'application s'affiche à la fin. Le détail (ressources, coûts, HTTPS, suppression) est dans [infra/README.md](infra/README.md). Penser à `terraform destroy` après la démonstration : le répartiteur de charge et la passerelle NAT sont facturés à l'heure.
@@ -119,7 +119,7 @@ Deux règles structurent le projet :
 | Données | SQLite, une base par service | DynamoDB |
 | Photos | Stockage local | S3 |
 | Secrets | Fichier `.env` | Secrets Manager |
-| Fil | Appels HTTP entre services | Appels HTTP via Cloud Map (événements SQS en option) |
+| Fil | Appels HTTP entre services | Appels HTTP via Cloud Map ou un répartiteur interne (événements SQS en option) |
 
 ## Organisation du dépôt
 

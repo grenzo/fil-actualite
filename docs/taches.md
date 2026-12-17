@@ -113,11 +113,11 @@ Première version livrée par Felipe sur `posts_photos`, puis réécrite pendant
 
 - [x] Adapter `storage.py` de Feed à DynamoDB : clé de partition `follower_id`, clé de tri `followed_id`.
 - [x] Terraform dans `infra/` : dépôts ECR, cluster ECS Fargate, une définition de tâche et un service par composant.
-- [x] Répartiteur de charge vers UI uniquement, découverte de services (Cloud Map) pour les appels internes.
+- [x] Répartiteur de charge vers UI uniquement, découverte de services (Cloud Map, ou répartiteur interne sur AWS Academy) pour les appels internes.
 - [x] Tables DynamoDB, bucket S3 et journaux CloudWatch, avec Felipe pour les données et Alex pour les droits IAM.
 - [ ] Optionnel : Feed consomme les événements de Posts et prépare les fils à l'avance.
 
-**Résultat à vérifier :** je suis un autre utilisateur et mon accueil affiche ses publications dans l'ordre, en local puis sur AWS. Le Terraform est validé (`terraform validate`) mais n'a pas encore été appliqué sur un compte AWS.
+**Résultat à vérifier :** je suis un autre utilisateur et mon accueil affiche ses publications dans l'ordre, en local puis sur AWS. Vérifié le 17 décembre 2026 sur AWS Academy : parcours complet sur le site public.
 
 ## Dépendances entre les parties
 

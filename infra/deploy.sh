@@ -8,12 +8,15 @@ tag="${IMAGE_TAG:-$(git rev-parse --short HEAD)}"
 terraform init -input=false
 terraform apply -input=false -target=aws_ecr_repository.service "$@"
 
-registry="$(terraform output -raw ecr_registry)"
-aws ecr get-login-password --region "$(terraform output -raw region)" \
+# Seules les sorties liées aux dépôts sont à jour après une application ciblée.
+prefix="$(terraform output -raw ecr_prefix)"
+registry="${prefix%%/*}"
+region="$(echo "$registry" | cut -d. -f4)"
+aws ecr get-login-password --region "$region" \
   | docker login --username AWS --password-stdin "$registry"
 
 for service in ui users posts feed; do
-  image="$registry/$(terraform output -raw project)/$service:$tag"
+  image="$prefix/$service:$tag"
   docker build --platform linux/amd64 -t "$image" "../$service"
   docker push "$image"
 done
