@@ -78,7 +78,7 @@ Le même code tourne dans les deux environnements. Chaque service choisit son st
 
 ## 6. Tests et qualité
 
-- **97 tests automatiques** avec pytest : règles de chaque service, sécurité de l'interface et versions DynamoDB et S3 simulées avec `moto`, sans compte AWS.
+- **105 tests automatiques** avec pytest : règles de chaque service, sécurité de l'interface et versions DynamoDB et S3 simulées avec `moto`, sans compte AWS.
 - **Un test de bout en bout** démarre les quatre vrais services et rejoue le parcours complet : deux comptes, publication avec photo, abonnement, fil, désabonnement, changement de mot de passe.
 - **Intégration continue** à chaque pull request : tests, construction des quatre images, démarrage de Docker Compose et validation du Terraform.
 
@@ -88,7 +88,79 @@ Le même code tourne dans les deux environnements. Chaque service choisit son st
 
 Le déploiement a été réalisé et testé sur un compte AWS Academy le 17 décembre 2026. Ce type de compte impose trois adaptations, prévues par des variables Terraform : le rôle `LabRole` à la place de rôles dédiés, un bucket créé à part, et un répartiteur de charge interne à la place de Cloud Map, interdit. Coût mesuré : environ 0,15 $ par heure, d'où une suppression de l'infrastructure entre deux démonstrations.
 
-## 8. Organisation
+## 8. Visite guidée
+
+Ces captures ont été prises le 17 décembre 2026 sur le site déployé sur AWS. Le site contenait alors 10 profils de démonstration et une quarantaine de publications. On suit Alice, une nouvelle utilisatrice.
+
+### 8.1 Créer un compte et se connecter
+
+Alice choisit un nom d'utilisateur, une adresse e-mail et un mot de passe d'au moins 12 caractères. UI transmet le formulaire à Users, qui vérifie que le nom et l'adresse sont libres puis enregistre le mot de passe haché.
+
+![Inscription](images/01-inscription.png)
+
+À la connexion, Users vérifie le mot de passe et renvoie un jeton JWT. UI le garde dans un cookie que le JavaScript de la page ne peut pas lire.
+
+![Connexion](images/02-connexion.png)
+
+Alice ne suit encore personne : son fil est vide et l'invite à explorer les profils.
+
+![Fil vide](images/03-fil-vide.png)
+
+### 8.2 Explorer : chercher un mot ou un profil
+
+« Explorer » cherche à la fois dans les noms de profils (service Users) et dans le texte des publications (service Posts). Ici, le mot « calanques » ne correspond à aucun profil, mais à deux publications, avec leurs photos.
+
+![Recherche d'un mot](images/04-recherche-mot.png)
+
+La même barre de recherche trouve les profils par leur nom.
+
+![Recherche d'un profil](images/05-recherche-profil.png)
+
+### 8.3 Consulter un profil et s'abonner
+
+Le profil affiche les publications de Sarah, les plus récentes d'abord, avec leurs photos. UI les demande à Posts, puis relaie chaque photo : le navigateur ne contacte jamais Posts directement.
+
+![Profil](images/06-profil.png)
+
+Après un clic sur « Suivre », Feed enregistre l'abonnement et le bouton devient « Ne plus suivre ».
+
+![Abonnement](images/07-abonnement.png)
+
+### 8.4 Le fil d'actualité
+
+Alice suit maintenant 7 comptes. Feed récupère auprès de Posts les publications de ces comptes et les renvoie triées de la plus récente à la plus ancienne. UI y ajoute les noms des auteurs, demandés à Users.
+
+![Fil d'actualité](images/08-fil.png)
+
+Les photos s'affichent dans le fil. Elles sont stockées dans S3 et seul le service Posts peut les lire.
+
+![Photos dans le fil](images/09-fil-photos.png)
+
+### 8.5 Publier
+
+Alice écrit un texte et joint une photo. Posts vérifie que le fichier est bien une image JPEG, PNG ou WebP de moins de 5 Mo avant de l'enregistrer.
+
+![Nouvelle publication](images/10-publication.png)
+
+La publication apparaît aussitôt sur son profil.
+
+![Mon profil](images/11-mon-profil.png)
+
+### 8.6 Abonnements, mot de passe, mobile
+
+« Mes abonnements » liste les comptes suivis.
+
+![Mes abonnements](images/12-abonnements.png)
+
+Pour changer de mot de passe, il faut saisir l'ancien.
+
+![Mot de passe](images/13-mot-de-passe.png)
+
+L'interface s'adapte aux écrans de téléphone.
+
+![Version mobile](images/14-mobile.png)
+
+## 9. Organisation
 
 | Membre | Partie |
 | --- | --- |
@@ -98,7 +170,7 @@ Le déploiement a été réalisé et testé sur un compte AWS Academy le 17 déc
 
 Chaque tâche passe par une branche et une pull request. Les contrats d'API, fixés dès le départ dans [architecture.md](architecture.md), ont permis de travailler en parallèle. Pendant l'intégration, Posts a été réécrit sur la structure commune, et les versions DynamoDB des trois services ainsi que le Terraform ont été ajoutés.
 
-## 9. État et suites possibles
+## 10. État et suites possibles
 
 **Fait :** le parcours complet fonctionne en local et il est testé automatiquement. Il a aussi été vérifié sur AWS, avec les données dans DynamoDB et les photos dans S3.
 
