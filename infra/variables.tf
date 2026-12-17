@@ -33,3 +33,20 @@ variable "desired_count" {
   type        = number
   default     = 1
 }
+
+variable "photos_bucket" {
+  description = "Bucket S3 existant pour les photos. Vide : Terraform le crée. À renseigner avec AWS Academy (voir README)."
+  type        = string
+  default     = ""
+}
+
+variable "service_discovery" {
+  description = "Découverte des services internes : cloudmap (noms DNS privés) ou alb (répartiteur interne, quand Cloud Map est interdit, comme dans AWS Academy)."
+  type        = string
+  default     = "cloudmap"
+
+  validation {
+    condition     = contains(["cloudmap", "alb"], var.service_discovery)
+    error_message = "service_discovery vaut cloudmap ou alb."
+  }
+}

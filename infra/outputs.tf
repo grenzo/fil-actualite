@@ -12,15 +12,7 @@ output "cluster" {
   value = aws_ecs_cluster.main.name
 }
 
-output "ecr_registry" {
-  description = "Registre ECR du compte, utilisé par deploy.sh."
-  value       = split("/", aws_ecr_repository.service["ui"].repository_url)[0]
-}
-
-output "region" {
-  value = var.region
-}
-
-output "project" {
-  value = var.project
+output "ecr_prefix" {
+  description = "Registre ECR et préfixe des dépôts, utilisés par deploy.sh."
+  value       = trimsuffix(aws_ecr_repository.service["ui"].repository_url, "/ui")
 }

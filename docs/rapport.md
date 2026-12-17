@@ -59,7 +59,7 @@ Pour afficher le fil, UI demande le fil à Feed. Feed lit la liste des comptes s
 | Données | SQLite, une base par service | DynamoDB, une table par service |
 | Photos | Volume Docker | Bucket S3 privé |
 | Secrets | Fichier `.env` non versionné | Secrets Manager |
-| Communication interne | Réseau Docker (`http://posts:5000`) | Cloud Map (`http://posts.fil-actualite.internal:5000`) |
+| Communication interne | Réseau Docker (`http://posts:5000`) | Cloud Map, ou répartiteur interne sur AWS Academy |
 | Point d'entrée | `localhost:8000` | Répartiteur de charge (ALB) |
 | Infrastructure | — | Terraform |
 | Intégration continue | GitHub Actions | — |
@@ -84,7 +84,9 @@ Le même code tourne dans les deux environnements. Chaque service choisit son st
 
 ## 7. Déploiement sur AWS
 
-`infra/` décrit l'infrastructure complète en Terraform : réseau sur deux zones, répartiteur de charge vers UI uniquement, quatre services ECS Fargate en sous-réseaux privés, découverte de services avec Cloud Map, trois tables DynamoDB, bucket S3, secrets et journaux CloudWatch. `infra/deploy.sh` envoie les images dans ECR puis déploie. La variable `lab_role_arn` permet d'utiliser un compte AWS Academy, qui interdit de créer des rôles.
+`infra/` décrit l'infrastructure complète en Terraform : réseau sur deux zones, répartiteur de charge vers UI uniquement, quatre services ECS Fargate en sous-réseaux privés, découverte des services internes, trois tables DynamoDB, bucket S3, secrets et journaux CloudWatch. `infra/deploy.sh` envoie les images dans ECR puis déploie.
+
+Le déploiement a été réalisé et testé sur un compte AWS Academy le 17 décembre 2026. Ce type de compte impose trois adaptations, prévues par des variables Terraform : le rôle `LabRole` à la place de rôles dédiés, un bucket créé à part, et un répartiteur de charge interne à la place de Cloud Map, interdit. Coût mesuré : environ 0,15 $ par heure, d'où une suppression de l'infrastructure entre deux démonstrations.
 
 ## 8. Organisation
 
@@ -98,9 +100,9 @@ Chaque tâche passe par une branche et une pull request. Les contrats d'API, fix
 
 ## 9. État et suites possibles
 
-**Fait :** le parcours complet fonctionne en local et il est testé automatiquement. Le Terraform est validé.
+**Fait :** le parcours complet fonctionne en local et il est testé automatiquement. Il a aussi été vérifié sur AWS, avec les données dans DynamoDB et les photos dans S3.
 
-**À faire pour la démonstration cloud :** lancer `infra/deploy.sh` avec un compte AWS, puis `terraform destroy` après la démonstration pour arrêter la facturation.
+**Pour une démonstration :** relancer `infra/deploy.sh` (environ 10 minutes), puis `terraform destroy` après la démonstration pour arrêter la facturation.
 
 **Améliorations possibles :**
 

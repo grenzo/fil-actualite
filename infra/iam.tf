@@ -13,7 +13,7 @@ locals {
     users_table_arn   = aws_dynamodb_table.users.arn
     posts_table_arn   = aws_dynamodb_table.posts.arn
     feed_table_arn    = aws_dynamodb_table.feed.arn
-    photos_bucket_arn = aws_s3_bucket.photos.arn
+    photos_bucket_arn = local.photos_bucket_arn
   }))
 
   execution_role_arn = {

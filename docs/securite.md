@@ -37,6 +37,6 @@ Le rôle d'exécution sert au démarrage des conteneurs, aux journaux et à l'in
 | Feed | TCP 5000 | Groupe de sécurité de UI |
 | Posts | TCP 5000 | Groupes de sécurité de UI et Feed |
 
-Les tâches restent en sous-réseaux privés, sans adresse IP publique. Elles atteignent ECR, CloudWatch et Secrets Manager par une passerelle NAT, DynamoDB et S3 par des points de terminaison VPC. Le bucket photo reste privé et est lu par Posts ; UI relaie ses réponses.
+En mode `service_discovery=alb` (AWS Academy), les appels internes traversent un répartiteur interne : son groupe de sécurité applique cette même matrice, port par port, et les services n'acceptent que lui. Les tâches restent en sous-réseaux privés, sans adresse IP publique. Elles atteignent ECR, CloudWatch et Secrets Manager par une passerelle NAT, DynamoDB et S3 par des points de terminaison VPC. Le bucket photo reste privé et est lu par Posts ; UI relaie ses réponses.
 
 Fournir `certificate_arn` active l'écouteur HTTPS, la redirection du port 80 et `COOKIE_SECURE=true` dans UI, donc HSTS. Sans certificat, le déploiement reste en HTTP et ne convient qu'à une démonstration.
