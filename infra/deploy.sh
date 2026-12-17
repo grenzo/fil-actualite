@@ -8,15 +8,14 @@ tag="${IMAGE_TAG:-$(git rev-parse --short HEAD)}"
 terraform init -input=false
 terraform apply -input=false -target=aws_ecr_repository.service "$@"
 
-repositories="$(terraform output -json ecr_repositories)"
-registry="$(echo "$repositories" | python3 -c 'import json, sys; print(next(iter(json.load(sys.stdin).values())).split("/")[0])')"
-region="$(echo "$registry" | cut -d. -f4)"
-aws ecr get-login-password --region "$region" | docker login --username AWS --password-stdin "$registry"
+registry="$(terraform output -raw ecr_registry)"
+aws ecr get-login-password --region "$(terraform output -raw region)" \
+  | docker login --username AWS --password-stdin "$registry"
 
 for service in ui users posts feed; do
-  image="$(echo "$repositories" | python3 -c "import json, sys; print(json.load(sys.stdin)['$service'])")"
-  docker build --platform linux/amd64 -t "$image:$tag" "../$service"
-  docker push "$image:$tag"
+  image="$registry/$(terraform output -raw project)/$service:$tag"
+  docker build --platform linux/amd64 -t "$image" "../$service"
+  docker push "$image"
 done
 
 terraform apply -input=false -var "image_tag=$tag" "$@"
