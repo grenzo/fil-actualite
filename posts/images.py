@@ -1,110 +1,151 @@
+"""Validation et stockage des photos : dossier local en développement, S3 sur AWS."""
+
+import uuid
 import warnings
 from io import BytesIO
-from PIL import Image, UnidentifiedImageError
-import os
-import uuid
 from pathlib import Path
-import logging
 
-logger = logging.getLogger(__name__)
-PHOTOS_DIR = Path(os.environ.get("PHOTOS_DIR", "photos"))
+import boto3
+from PIL import Image, UnidentifiedImageError
+
 MAX_IMAGE_SIZE = 5 * 1024 * 1024
 MAX_IMAGE_PIXELS = 25_000_000
-
-PIL_FORMATS = {
-    "jpeg": "JPEG",
-    "png": "PNG",
-    "webp": "WEBP",
+FORMATS = {
+    "JPEG": (".jpg", "image/jpeg"),
+    "PNG": (".png", "image/png"),
+    "WEBP": (".webp", "image/webp"),
 }
-
-IMAGE_FORMATS = {
-    "jpeg": (".jpg", "image/jpeg"),
-    "png": (".png", "image/png"),
-    "webp": (".webp", "image/webp"),
-}
+MIMETYPES = dict(FORMATS.values())
 
 
-def _detect_format(data):
+class InvalidImage(ValueError):
+    """Le fichier reçu n'est pas une photo acceptée."""
+
+
+def signature(data):
     if data.startswith(b"\xff\xd8\xff"):
-        return "jpeg"
+        return "JPEG"
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
-        return "png"
-    if (len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"):
-        return "webp"
+        return "PNG"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "WEBP"
     return None
 
-def _validate_image(data, expected_format):
+
+def validate(data):
+    """Renvoie l'extension et le type MIME, ou lève InvalidImage."""
+    if not data:
+        raise InvalidImage("La photo est vide.")
+    if len(data) > MAX_IMAGE_SIZE:
+        raise InvalidImage("La photo ne peut pas dépasser 5 Mo.")
+    expected = signature(data)
+    if expected is None:
+        raise InvalidImage("Formats acceptés : JPEG, PNG et WebP.")
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             with Image.open(BytesIO(data)) as image:
-                if image.format != PIL_FORMATS[expected_format]:
-                    raise ValueError("Le contenu ne correspond pas au format annoncé.")
                 width, height = image.size
-                if width <= 0 or height <= 0:
-                    raise ValueError("Dimensions d'image invalides.")
+                if image.format != expected:
+                    raise InvalidImage(
+                        "Le contenu ne correspond pas au format annoncé."
+                    )
                 if width * height > MAX_IMAGE_PIXELS:
-                    raise ValueError("Les dimensions de l'image sont trop importantes.")
+                    raise InvalidImage("Les dimensions de la photo sont trop grandes.")
                 image.load()
-
-    except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError, Image.DecompressionBombWarning,) as exc:
-        raise ValueError("Le fichier fourni n'est pas une image valide.") from exc
-
-def save_image(file):
-    if file is None or not file.filename:
-        raise ValueError("Aucun fichier fourni.")
-    data = file.stream.read(MAX_IMAGE_SIZE + 1)
-
-    if not data:
-        raise ValueError("L'image est vide.")
-    if len(data) > MAX_IMAGE_SIZE:
-        raise ValueError("L'image ne peut pas dépasser 5 Mio.")
-    image_format = _detect_format(data)
-    if image_format is None:
-        raise ValueError("Format invalide. Formats acceptés : JPEG, PNG et WebP.")
-    _validate_image(data, image_format)
-
-    extension, _ = IMAGE_FORMATS[image_format]
-    image_key = f"{uuid.uuid4().hex}{extension}"
-    PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
-    image_path = PHOTOS_DIR / image_key
-
-    file_created = False
-    try:
-        with image_path.open("xb") as image_file:
-            file_created = True
-            image_file.write(data)
-
-    except OSError:
-        if file_created:
-            try:
-                image_path.unlink(missing_ok=True)
-            except OSError:
-                logger.exception("Impossible de supprimer le fichier image incomplet.")
+    except InvalidImage:
         raise
-    return image_key
+    except (
+        UnidentifiedImageError,
+        OSError,
+        SyntaxError,
+        ValueError,
+        Image.DecompressionBombError,
+        Image.DecompressionBombWarning,
+    ) as error:
+        raise InvalidImage("Le fichier n'est pas une image valide.") from error
+    return FORMATS[expected]
 
 
-def get_image_path(image_key):
-    if not isinstance(image_key, str):
-        return None
-    if not image_key or Path(image_key).name != image_key:
-        return None
-    
-    image_path = PHOTOS_DIR / image_key
-    if not image_path.is_file():
-        return None
-    return image_path
+def new_key(extension):
+    return uuid.uuid4().hex + extension
 
 
-def get_image_mimetype(image_key):
-    for extension, mimetype in ((".jpg", "image/jpeg"), (".png", "image/png"), (".webp", "image/webp"),):
-        if image_key.endswith(extension):
-            return mimetype
-    return None
+def mimetype(key):
+    return MIMETYPES.get(Path(key).suffix)
 
 
-def delete_image(image_key):
-    image_path = get_image_path(image_key)
-    if image_path is not None:
-        image_path.unlink(missing_ok=True)
+class LocalImages:
+    """Photos dans un dossier, monté en volume par Docker Compose."""
+
+    def __init__(self, directory):
+        self.directory = Path(directory)
+
+    def init(self):
+        self.directory.mkdir(parents=True, exist_ok=True)
+
+    def _path(self, key):
+        if not isinstance(key, str) or not key or Path(key).name != key:
+            return None
+        return self.directory / key
+
+    def save(self, data, extension):
+        key = new_key(extension)
+        path = self.directory / key
+        try:
+            with path.open("xb") as output:
+                output.write(data)
+        except OSError:
+            path.unlink(missing_ok=True)
+            raise
+        return key
+
+    def read(self, key):
+        path = self._path(key)
+        if path is None or not path.is_file():
+            return None
+        return path.read_bytes()
+
+    def delete(self, key):
+        path = self._path(key)
+        if path is not None:
+            path.unlink(missing_ok=True)
+
+
+class S3Images:
+    """Photos dans un bucket S3 privé, sous le préfixe photos/."""
+
+    PREFIX = "photos/"
+
+    def __init__(self, bucket, client=None):
+        self.bucket = bucket
+        self.client = client or boto3.client("s3")
+
+    def init(self):
+        pass
+
+    def save(self, data, extension):
+        key = new_key(extension)
+        self.client.put_object(
+            Bucket=self.bucket,
+            Key=self.PREFIX + key,
+            Body=data,
+            ContentType=MIMETYPES[extension],
+        )
+        return key
+
+    def read(self, key):
+        try:
+            response = self.client.get_object(Bucket=self.bucket, Key=self.PREFIX + key)
+        except self.client.exceptions.NoSuchKey:
+            return None
+        return response["Body"].read()
+
+    def delete(self, key):
+        self.client.delete_object(Bucket=self.bucket, Key=self.PREFIX + key)
+
+
+def from_config(config):
+    if config.get("PHOTOS_BUCKET"):
+        return S3Images(config["PHOTOS_BUCKET"])
+    return LocalImages(config["PHOTOS_DIR"])
