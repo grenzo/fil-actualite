@@ -8,6 +8,9 @@ from pathlib import Path
 import boto3
 from boto3.dynamodb.conditions import Attr
 
+# Une recherche lit au plus 5 pages DynamoDB (1 Mo chacune), même sans résultat.
+MAX_SCAN_PAGES = 5
+
 
 class DuplicateUser(Exception):
     """Le nom ou l'adresse e-mail existe déjà."""
@@ -199,7 +202,9 @@ class DynamoUsers:
             "ProjectionExpression": "id, username, created_at",
         }
         users = []
-        while len(users) < 50:
+        for _ in range(MAX_SCAN_PAGES):
+            if len(users) >= 50:
+                break
             page = self.table.scan(**options)
             users.extend(
                 {

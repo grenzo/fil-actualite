@@ -120,6 +120,37 @@ def test_feed_escapes_content_resolves_authors_and_keeps_photos_on_ui(
     assert "http://posts" not in html and "http://users" not in html
 
 
+def test_search_shows_profiles_and_matching_posts(app, client, monkeypatch):
+    token = authenticate(app, client)
+    calls = []
+
+    def respond(service, method, path, received_token=None, **kwargs):
+        calls.append((service, path, kwargs.get("params"), received_token))
+        if service == "posts":
+            return {
+                "posts": [
+                    {
+                        "id": 7,
+                        "author_id": 3,
+                        "content": "Sortie au <b>Vercors</b>",
+                        "has_image": False,
+                        "created_at": "2026-12-01T10:00:00+00:00",
+                    }
+                ]
+            }
+        if kwargs.get("params", {}).get("search"):
+            return {"users": []}
+        return {"users": [{"id": 3, "username": "lea"}]}
+
+    monkeypatch.setattr(app.extensions["services"], "json", respond)
+    html = client.get("/search?q=vercors").get_data(as_text=True)
+    assert "Aucun profil ne correspond" in html
+    assert "Sortie au &lt;b&gt;Vercors&lt;/b&gt;" in html and "lea" in html
+    assert ("posts", "/posts/search", {"q": "vercors", "limit": 20}, token) in calls
+    empty = client.get("/search").get_data(as_text=True)
+    assert "Que cherchez-vous" in empty
+
+
 def test_service_unavailability_has_an_explicit_error(app, client, monkeypatch):
     authenticate(app, client)
 

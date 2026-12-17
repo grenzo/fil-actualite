@@ -363,9 +363,20 @@ def create_app(config=None):
                 for user in users
             ):
                 raise ServiceError("Les profils reçus sont incomplets.")
-        return render_template(
-            "people.html", title="Explorer", users=users, query=query, searching=True
+        posts = (
+            posts_with_authors(
+                api.json(
+                    "posts",
+                    "GET",
+                    "/posts/search",
+                    g.token,
+                    params={"q": query, "limit": 20},
+                )
+            )
+            if query
+            else []
         )
+        return render_template("search.html", users=users, posts=posts, query=query)
 
     @app.get("/following")
     @login_required

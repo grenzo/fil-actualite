@@ -161,6 +161,44 @@ def test_rejects_invalid_list_parameters(app, client, query):
     assert response.status_code == 400 and "error" in response.json
 
 
+def test_search_finds_words_in_any_author_posts(app, client):
+    publish(client, auth(app, 1), "Randonnée dans le Vercors")
+    publish(client, auth(app, 2), "Le VERCORS sous la neige")
+    publish(client, auth(app, 3), "Rien à voir")
+    publish(client, auth(app, 3), "100% garanti")
+    response = client.get("/posts/search?q=vercors", headers=auth(app, 9))
+    assert response.status_code == 200
+    assert [post["content"] for post in response.json["posts"]] == [
+        "Le VERCORS sous la neige",
+        "Randonnée dans le Vercors",
+    ]
+    assert set(response.json["posts"][0]) == {
+        "id",
+        "author_id",
+        "content",
+        "has_image",
+        "created_at",
+    }
+    limited = client.get("/posts/search?q=vercors&limit=1", headers=auth(app))
+    assert len(limited.json["posts"]) == 1
+    # % et _ sont cherchés littéralement, pas comme des jokers SQL.
+    percent = client.get("/posts/search?q=%25", headers=auth(app)).json["posts"]
+    assert [post["content"] for post in percent] == ["100% garanti"]
+    assert client.get("/posts/search?q=_", headers=auth(app)).json["posts"] == []
+
+
+@pytest.mark.parametrize(
+    "query", ["", "q=", "q=%20%20", "q=" + "x" * 65, "q=a&limit=0"]
+)
+def test_search_rejects_invalid_parameters(app, client, query):
+    response = client.get("/posts/search?" + query, headers=auth(app))
+    assert response.status_code == 400 and "error" in response.json
+
+
+def test_search_requires_a_token(client):
+    assert client.get("/posts/search?q=a").status_code == 401
+
+
 def test_missing_image_is_404(app, client):
     post = publish(client, auth(app)).json["post"]
     assert (
@@ -209,6 +247,8 @@ def test_dynamodb_and_s3_backends(monkeypatch):
     first = publish(client, auth(app, 1), "premier", photo=photo).json["post"]
     publish(client, auth(app, 2), "deuxième")
     publish(client, auth(app, 3), "autre auteur")
+    found = client.get("/posts/search?q=DEUX", headers=auth(app)).json["posts"]
+    assert [post["content"] for post in found] == ["deuxième"]
     assert 1 <= first["id"] <= 2**63 - 1
     posts = client.get("/posts?authors=1,2", headers=auth(app)).json["posts"]
     assert [post["content"] for post in posts] == ["deuxième", "premier"]
