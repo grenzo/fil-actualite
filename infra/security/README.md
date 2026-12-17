@@ -1,20 +1,9 @@
 # Fragments de sécurité ECS
 
-Ces modèles sont à intégrer au Terraform de déploiement avec Enzo. Ils ne constituent pas une infrastructure déployable autonome. Les variables attendent les ARN exacts des ressources du projet ; aucune valeur secrète n'est passée à Terraform.
+Ces modèles, écrits avec Alex, sont lus par le Terraform de `infra/` avec `templatefile`. Ils ne contiennent que des ARN, jamais de valeur secrète.
 
-- `ecs-secrets.json.tftpl` : fragments de définition des conteneurs, un par service. Conserver les autres variables non sensibles de la tâche ; fusionner les listes `environment` et `secrets` sans les écraser.
-- `execution-policies.json.tftpl` : droits supplémentaires du rôle d'exécution pour l'injection des secrets, à ajouter aux droits ECR et CloudWatch du socle. Si une clé KMS client est utilisée, ajouter uniquement son droit `kms:Decrypt` sur son ARN, dans ce rôle.
-- `runtime-policies.json.tftpl` : politiques des rôles de tâche après migration vers DynamoDB et S3. UI n'a pas de politique d'accès aux données. Le préfixe S3 `photos/` doit être utilisé par l'adaptateur de Posts.
+- `ecs-secrets.json.tftpl` : secrets injectés dans chaque conteneur depuis Secrets Manager. UI reçoit `JWT_SECRET` et `UI_SECRET_KEY`, les autres services seulement `JWT_SECRET`.
+- `execution-policies.json.tftpl` : droits ajoutés au rôle d'exécution de chaque service pour lire ses seuls secrets, en plus de `AmazonECSTaskExecutionRolePolicy`.
+- `runtime-policies.json.tftpl` : droits des rôles de tâche, limités aux actions réellement utilisées par chaque adaptateur DynamoDB ou S3. UI n'en a aucun.
 
-Exemple de lecture d'un modèle :
-
-```hcl
-locals {
-  ecs_secrets = jsondecode(templatefile("${path.module}/security/ecs-secrets.json.tftpl", {
-    jwt_secret_arn = aws_secretsmanager_secret.jwt.arn
-    ui_secret_arn  = aws_secretsmanager_secret.ui.arn
-  }))
-}
-```
-
-Les ressources mentionnées sont à définir dans le socle d'infrastructure. Seuls leurs ARN sont référencés ici. La matrice réseau, la répartition des rôles et les étapes d'intégration sont dans [securite.md](../../docs/securite.md).
+Toute nouvelle opération dans un `storage.py` ou dans `posts/images.py` doit être ajoutée ici, sinon le service reçoit un `AccessDenied` sur AWS.

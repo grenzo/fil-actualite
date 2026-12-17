@@ -1,4 +1,4 @@
-"""Parcours HTTP : vrais Users, UI et Feed, avec le contrat Posts simulé."""
+"""Parcours HTTP de bout en bout avec les quatre vrais services."""
 
 import base64
 import io
@@ -45,10 +45,8 @@ def stack(tmp_path_factory):
         }
     )
     targets = {
-        "users": (ROOT, "users.app:create_app", True),
-        "posts": (ROOT, "tests.fixtures.posts_service:create_app", True),
-        "feed": (ROOT / "feed", "app:app", False),
-        "ui": (ROOT, "ui.app:create_app", True),
+        name: (ROOT, f"{name}.app:create_app", True)
+        for name in ("users", "posts", "feed", "ui")
     }
     processes = []
     logs = []
@@ -70,7 +68,11 @@ def stack(tmp_path_factory):
             process = subprocess.Popen(
                 command,
                 cwd=directory,
-                env=dict(env, DB_PATH=str(work / f"{name}.db")),
+                env=dict(
+                    env,
+                    DB_PATH=str(work / f"{name}.db"),
+                    PHOTOS_DIR=str(work / "photos"),
+                ),
                 stdout=log,
                 stderr=subprocess.STDOUT,
                 creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,

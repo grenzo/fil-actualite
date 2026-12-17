@@ -50,6 +50,8 @@ services:
       - posts-data:/data
       - photos:/photos
     healthcheck: *healthcheck
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
 
   feed:
     build: ./feed
@@ -63,6 +65,8 @@ services:
       posts:
         condition: service_healthy
     healthcheck: *healthcheck
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
 
 volumes:
   users-data:
