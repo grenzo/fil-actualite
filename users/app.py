@@ -21,12 +21,13 @@ def create_app(config=None):
     app.config.from_mapping(
         JWT_SECRET=os.environ.get("JWT_SECRET"),
         DB_PATH=os.environ.get("DB_PATH", str(Path(app.instance_path) / "users.db")),
+        USERS_TABLE=os.environ.get("USERS_TABLE"),
         MAX_CONTENT_LENGTH=16 * 1024,
     )
     app.config.update(config or {})
     with app.app_context():
         get_jwt_secret()
-    store = storage.Users(app.config["DB_PATH"])
+    store = storage.from_config(app.config)
     store.init_db()
     app.extensions["users_storage"] = store
     dummy_hash = generate_password_hash(os.urandom(32).hex())

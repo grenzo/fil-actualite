@@ -1,9 +1,12 @@
-"""Accès SQLite de Users, isolés des routes pour préparer le passage à DynamoDB."""
+"""Accès aux comptes : SQLite en local, DynamoDB sur AWS, avec la même interface."""
 
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+
+import boto3
+from boto3.dynamodb.conditions import Attr
 
 
 class DuplicateUser(Exception):
@@ -86,3 +89,139 @@ class Users:
                 (new_hash, user_id, old_hash),
             )
             return result.rowcount == 1
+
+
+class DynamoUsers:
+    """Table unique à clé pk : profils, réservations de nom et d'e-mail, compteur d'identifiants.
+
+    - pk = "user#<id>"        : le profil complet
+    - pk = "username#<nom>"   : réserve un nom (en minuscules) pour garantir l'unicité
+    - pk = "email#<adresse>"  : réserve une adresse
+    - pk = "counter"          : dernier identifiant attribué
+    """
+
+    def __init__(self, table_name, resource=None):
+        self.resource = resource or boto3.resource("dynamodb")
+        self.table = self.resource.Table(table_name)
+
+    def init_db(self):
+        pass
+
+    @staticmethod
+    def _user(item):
+        if not item:
+            return None
+        user = {
+            key: item[key]
+            for key in ("username", "email", "password_hash", "created_at")
+        }
+        user["id"] = int(item["id"])
+        return user
+
+    def create(self, username, email, password_hash):
+        user_id = int(
+            self.table.update_item(
+                Key={"pk": "counter"},
+                UpdateExpression="ADD next_id :one",
+                ExpressionAttributeValues={":one": 1},
+                ReturnValues="UPDATED_NEW",
+            )["Attributes"]["next_id"]
+        )
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        name = self.table.name
+        absent = "attribute_not_exists(pk)"
+        try:
+            self.resource.meta.client.transact_write_items(
+                TransactItems=[
+                    {
+                        "Put": {
+                            "TableName": name,
+                            "ConditionExpression": absent,
+                            "Item": item,
+                        }
+                    }
+                    for item in (
+                        {"pk": f"username#{username.lower()}", "id": user_id},
+                        {"pk": f"email#{email.lower()}", "id": user_id},
+                        {
+                            "pk": f"user#{user_id}",
+                            "id": user_id,
+                            "username": username,
+                            "username_lower": username.lower(),
+                            "email": email,
+                            "password_hash": password_hash,
+                            "created_at": now,
+                        },
+                    )
+                ]
+            )
+        except (
+            self.resource.meta.client.exceptions.TransactionCanceledException
+        ) as error:
+            raise DuplicateUser from error
+        return self.by_id(user_id)
+
+    def by_id(self, user_id):
+        return self._user(
+            self.table.get_item(Key={"pk": f"user#{user_id}"}).get("Item")
+        )
+
+    def by_login(self, login):
+        for prefix in ("username", "email"):
+            item = self.table.get_item(Key={"pk": f"{prefix}#{login.lower()}"}).get(
+                "Item"
+            )
+            if item:
+                return self.by_id(int(item["id"]))
+        return None
+
+    def by_ids(self, ids):
+        keys = [{"pk": f"user#{user_id}"} for user_id in ids]
+        items = []
+        while keys:
+            response = self.resource.batch_get_item(
+                RequestItems={self.table.name: {"Keys": keys}}
+            )
+            items.extend(response["Responses"].get(self.table.name, []))
+            keys = (
+                response.get("UnprocessedKeys", {})
+                .get(self.table.name, {})
+                .get("Keys", [])
+            )
+        return sorted(map(self._user, items), key=lambda user: user["username"].lower())
+
+    def search(self, query):
+        # Volume réduit : un Scan filtré suffit ; un service de recherche s'imposerait au-delà.
+        options = {
+            "FilterExpression": Attr("pk").begins_with("user#")
+            & Attr("username_lower").contains(query.lower())
+        }
+        items = []
+        while True:
+            page = self.table.scan(**options)
+            items.extend(page["Items"])
+            if "LastEvaluatedKey" not in page:
+                break
+            options["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+        users = sorted(
+            map(self._user, items), key=lambda user: user["username"].lower()
+        )
+        return users[:50]
+
+    def change_password(self, user_id, old_hash, new_hash):
+        try:
+            self.table.update_item(
+                Key={"pk": f"user#{user_id}"},
+                UpdateExpression="SET password_hash = :new",
+                ConditionExpression="password_hash = :old",
+                ExpressionAttributeValues={":new": new_hash, ":old": old_hash},
+            )
+        except self.resource.meta.client.exceptions.ConditionalCheckFailedException:
+            return False
+        return True
+
+
+def from_config(config):
+    if config.get("USERS_TABLE"):
+        return DynamoUsers(config["USERS_TABLE"])
+    return Users(config["DB_PATH"])
