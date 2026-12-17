@@ -191,22 +191,28 @@ class DynamoUsers:
         return sorted(map(self._user, items), key=lambda user: user["username"].lower())
 
     def search(self, query):
-        # Volume réduit : un Scan filtré suffit ; un service de recherche s'imposerait au-delà.
+        # Pas d'index plein texte dans DynamoDB : Scan filtré, borné à 50 résultats,
+        # sans lire les e-mails ni les hachages de mots de passe.
         options = {
             "FilterExpression": Attr("pk").begins_with("user#")
-            & Attr("username_lower").contains(query.lower())
+            & Attr("username_lower").contains(query.lower()),
+            "ProjectionExpression": "id, username, created_at",
         }
-        items = []
-        while True:
+        users = []
+        while len(users) < 50:
             page = self.table.scan(**options)
-            items.extend(page["Items"])
+            users.extend(
+                {
+                    "id": int(item["id"]),
+                    "username": item["username"],
+                    "created_at": item["created_at"],
+                }
+                for item in page["Items"]
+            )
             if "LastEvaluatedKey" not in page:
                 break
             options["ExclusiveStartKey"] = page["LastEvaluatedKey"]
-        users = sorted(
-            map(self._user, items), key=lambda user: user["username"].lower()
-        )
-        return users[:50]
+        return sorted(users, key=lambda user: user["username"].lower())[:50]
 
     def change_password(self, user_id, old_hash, new_hash):
         try:
