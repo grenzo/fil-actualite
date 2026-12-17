@@ -13,6 +13,9 @@ from botocore.exceptions import ClientError
 
 FIELDS = ("id", "author_id", "content", "image_key", "created_at")
 
+# Une recherche lit au plus 5 pages DynamoDB (1 Mo chacune), même sans résultat.
+MAX_SCAN_PAGES = 5
+
 
 def now():
     return datetime.now(timezone.utc).isoformat(timespec="microseconds")
@@ -165,7 +168,9 @@ class DynamoPosts:
             "ProjectionExpression": "id, author_id, content, image_key, created_at",
         }
         posts = []
-        while len(posts) < limit:
+        for _ in range(MAX_SCAN_PAGES):
+            if len(posts) >= limit:
+                break
             page = self.table.scan(**options)
             posts.extend(self._post(item) for item in page["Items"])
             if "LastEvaluatedKey" not in page:
