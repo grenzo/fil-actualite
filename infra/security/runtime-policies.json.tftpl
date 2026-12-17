@@ -3,19 +3,19 @@
     "Version": "2012-10-17",
     "Statement": [{
       "Effect": "Allow",
-      "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"],
-      "Resource": ["${users_table_arn}", "${users_table_arn}/index/*"]
+      "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:BatchGetItem", "dynamodb:Scan"],
+      "Resource": "${users_table_arn}"
     }]
   },
   "posts": {
     "Version": "2012-10-17",
     "Statement": [
-      {"Effect": "Allow", "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query"], "Resource": "${posts_table_arn}"},
-      {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject"], "Resource": "${photos_bucket_arn}/photos/*"}
+      {"Effect": "Allow", "Action": ["dynamodb:PutItem", "dynamodb:Query"], "Resource": ["${posts_table_arn}", "${posts_table_arn}/index/by-id"]},
+      {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], "Resource": "${photos_bucket_arn}/photos/*"}
     ]
   },
   "feed": {
     "Version": "2012-10-17",
-    "Statement": [{"Effect": "Allow", "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:DeleteItem", "dynamodb:Query"], "Resource": "${feed_table_arn}"}]
+    "Statement": [{"Effect": "Allow", "Action": ["dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:Query"], "Resource": "${feed_table_arn}"}]
   }
 }
