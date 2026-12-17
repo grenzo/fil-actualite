@@ -61,13 +61,28 @@ resource "aws_dynamodb_table" "feed" {
   }
 }
 
+# AWS Academy interdit à Terraform de lire certains réglages S3 (verrouillage d'objets) :
+# photos_bucket permet alors de fournir un bucket créé à part, que Terraform se contente de lire.
+locals {
+  create_bucket      = var.photos_bucket == ""
+  photos_bucket_name = local.create_bucket ? aws_s3_bucket.photos[0].bucket : data.aws_s3_bucket.photos[0].bucket
+  photos_bucket_arn  = local.create_bucket ? aws_s3_bucket.photos[0].arn : data.aws_s3_bucket.photos[0].arn
+}
+
+data "aws_s3_bucket" "photos" {
+  count  = local.create_bucket ? 0 : 1
+  bucket = var.photos_bucket
+}
+
 resource "aws_s3_bucket" "photos" {
+  count         = local.create_bucket ? 1 : 0
   bucket        = "${var.project}-photos-${data.aws_caller_identity.current.account_id}"
   force_destroy = true
 }
 
 resource "aws_s3_bucket_public_access_block" "photos" {
-  bucket                  = aws_s3_bucket.photos.id
+  count                   = local.create_bucket ? 1 : 0
+  bucket                  = aws_s3_bucket.photos[0].id
   block_public_acls       = true
   block_public_policy     = true
   ignore_public_acls      = true
@@ -75,7 +90,8 @@ resource "aws_s3_bucket_public_access_block" "photos" {
 }
 
 resource "aws_s3_bucket_ownership_controls" "photos" {
-  bucket = aws_s3_bucket.photos.id
+  count  = local.create_bucket ? 1 : 0
+  bucket = aws_s3_bucket.photos[0].id
 
   rule {
     object_ownership = "BucketOwnerEnforced"
@@ -83,7 +99,8 @@ resource "aws_s3_bucket_ownership_controls" "photos" {
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "photos" {
-  bucket = aws_s3_bucket.photos.id
+  count  = local.create_bucket ? 1 : 0
+  bucket = aws_s3_bucket.photos[0].id
 
   rule {
     apply_server_side_encryption_by_default {

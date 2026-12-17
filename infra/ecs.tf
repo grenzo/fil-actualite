@@ -1,7 +1,4 @@
 locals {
-  namespace = "${var.project}.internal"
-  url       = { for name in ["users", "posts", "feed"] : name => "http://${name}.${local.namespace}:5000" }
-
   # Variables propres à chaque service ; les secrets viennent de security/ecs-secrets.json.tftpl.
   services = {
     ui = {
@@ -16,7 +13,7 @@ locals {
     }
     posts = {
       POSTS_TABLE   = aws_dynamodb_table.posts.name
-      PHOTOS_BUCKET = aws_s3_bucket.photos.bucket
+      PHOTOS_BUCKET = local.photos_bucket_name
     }
     feed = {
       FEED_TABLE = aws_dynamodb_table.feed.name
@@ -43,27 +40,6 @@ resource "aws_cloudwatch_log_group" "service" {
   for_each          = local.services
   name              = "/ecs/${var.project}/${each.key}"
   retention_in_days = 14
-}
-
-# Découverte de services : users.fil-actualite.internal, posts..., feed... dans le VPC.
-resource "aws_service_discovery_private_dns_namespace" "main" {
-  name = local.namespace
-  vpc  = aws_vpc.main.id
-}
-
-resource "aws_service_discovery_service" "service" {
-  for_each = local.services
-  name     = each.key
-
-  dns_config {
-    namespace_id   = aws_service_discovery_private_dns_namespace.main.id
-    routing_policy = "MULTIVALUE"
-
-    dns_records {
-      type = "A"
-      ttl  = 10
-    }
-  }
 }
 
 resource "aws_ecs_task_definition" "service" {
@@ -123,15 +99,18 @@ resource "aws_ecs_service" "service" {
     assign_public_ip = false
   }
 
-  service_registries {
-    registry_arn = aws_service_discovery_service.service[each.key].arn
+  dynamic "service_registries" {
+    for_each = { for name, registry in aws_service_discovery_service.service : name => registry.arn if name == each.key }
+    content {
+      registry_arn = service_registries.value
+    }
   }
 
   dynamic "load_balancer" {
-    for_each = each.key == "ui" ? [1] : []
+    for_each = { for name, arn in local.target_groups : name => arn if name == each.key }
     content {
-      target_group_arn = aws_lb_target_group.ui.arn
-      container_name   = "ui"
+      target_group_arn = load_balancer.value
+      container_name   = each.key
       container_port   = 5000
     }
   }
@@ -141,5 +120,5 @@ resource "aws_ecs_service" "service" {
     rollback = true
   }
 
-  depends_on = [aws_lb_listener.http, aws_nat_gateway.main]
+  depends_on = [aws_lb_listener.http, aws_lb_listener.internal, aws_nat_gateway.main]
 }
