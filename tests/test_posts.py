@@ -10,6 +10,7 @@ import urllib.request
 import uuid
 import zlib
 import binascii
+from urllib.parse import quote
 
 
 BASE_POSTS = "http://127.0.0.1:5000"
@@ -194,6 +195,26 @@ class TestPostsAPI(unittest.TestCase):
         timestamps = [post["created_at"] for post in posts]
         self.assertEqual(timestamps, sorted(timestamps, reverse=True), "Posts are not ordered chronologically.",)
 
+    def test_reject_invalid_authors_formats(self):
+        for authors in ("abc", "1,,2", "+1", "0", "１２３"):
+            with self.subTest(authors=authors):
+                result = request("GET", BASE_POSTS + "/posts?authors=" + quote(authors, safe=","), auth_token=token,)
+                expect_status(result, 400)
+
+    def test_reject_invalid_limits(self):
+        for limit in ("0", "101", "+1", "abc", "1.5", "999999"):
+            with self.subTest(limit=limit):
+                result = request("GET", BASE_POSTS + "/posts?authors=" + str(user_id) + "&limit=" + limit, auth_token=token,)
+                expect_status(result, 400)
+
+    def test_accept_limit_with_leading_zeros(self):
+        result = request("GET", BASE_POSTS + "/posts?authors=" + str(user_id) + "&limit=001", auth_token=token,)
+        expect_status(result, 200)
+
+    def test_reject_create_post_without_multipart(self):
+        result = request("POST", BASE_POSTS + "/posts", auth_token=token, body=b'{"content":"test"}', content_type="application/json",)
+        expect_status(result, 400)
+
 
 
 def run_from_host():
@@ -215,7 +236,9 @@ def run_from_host():
 
     print("\nRunning tests inside the Posts container...\n")
     command = ["docker", "compose", "exec", "-T", "-e", "RUNNING_IN_POSTS_CONTAINER=1", "-e", "TEST_CREDENTIALS_B64=" + credentials_b64, "posts", "python", "-",]
-    result = subprocess.run(command, input=test_source, text=True,)
+    result = subprocess.run(command, input=test_source.encode("utf-8"), capture_output=True,)
+    print(result.stdout.decode("utf-8", errors="replace"))
+    print(result.stderr.decode("utf-8", errors="replace"))
 
     if result.returncode != 0:
         raise SystemExit(1)

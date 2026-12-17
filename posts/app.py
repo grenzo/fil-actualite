@@ -2,12 +2,13 @@ from flask import Flask, jsonify, request, g, send_file
 import storage
 import images
 from auth import require_auth
-
+from werkzeug.exceptions import HTTPException
 
 app = Flask(__name__)
 MAX_CONTENT_LENGTH = 5000
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 100
+MAX_AUTHOR_ID = 2**63 - 1
 
 app.config["MAX_CONTENT_LENGTH"] = images.MAX_IMAGE_SIZE + 64 * 1024
 
@@ -53,9 +54,12 @@ def create_post():
     try:
         post = storage.create_post(author_id=g.user_id, content=content, image_key=image_key,)
     except Exception:
-        if image_key:
-            images.delete_image(image_key)
         app.logger.exception("Erreur lors de la création de la publication.")
+        if image_key:
+            try:
+                images.delete_image(image_key)
+            except Exception:
+                app.logger.exception("Erreur lors de la suppression de l'image.")
         return jsonify(error="Impossible de créer la publication."), 500
     return jsonify(post=serialize_post(post)), 201
 
@@ -67,18 +71,23 @@ def list_posts():
     authors_param = request.args.get("authors")
     if not authors_param:
         return jsonify(error="Le paramètre authors est obligatoire."), 400
-    try:
-        author_ids = [int(author_id) for author_id in authors_param.split(",")]
-    except ValueError:
+    raw_author_ids = authors_param.split(",")
+    if not 1 <= len(raw_author_ids) <= 100:
+        return jsonify(error="Liste d'auteurs invalide."), 400
+    if any(not author_id.isascii() or not author_id.isdecimal() or len(author_id) > 19 for author_id in raw_author_ids):
         return jsonify(error="Identifiants d'auteurs invalides."), 400
-    if (not author_ids or any(author_id <= 0 for author_id in author_ids) or len(author_ids) > 100):
+    author_ids = [int(author_id) for author_id in raw_author_ids]
+    if any(not 1 <= author_id <= MAX_AUTHOR_ID for author_id in author_ids):
         return jsonify(error="Liste d'auteurs invalide."), 400
     author_ids = list(dict.fromkeys(author_ids))
 
-    try:
-        limit = int(request.args.get("limit", DEFAULT_LIMIT))
-    except ValueError:
+    limit_param = request.args.get("limit", str(DEFAULT_LIMIT))
+    if not limit_param.isascii() or not limit_param.isdecimal():
         return jsonify(error="La limite doit être un entier."), 400
+    normalized_limit = limit_param.lstrip("0") or "0"
+    if len(normalized_limit) > 3:
+        return jsonify(error=f"La limite doit être comprise entre 1 et {MAX_LIMIT}."), 400
+    limit = int(normalized_limit)
     if not 1 <= limit <= MAX_LIMIT:
         return jsonify(error=f"La limite doit être comprise entre 1 et {MAX_LIMIT}."), 400
 
@@ -110,6 +119,15 @@ def get_post_image(post_id):
 def request_too_large(error):
     return jsonify(error="La requête dépasse la taille maximale autorisée."), 413
 
+@app.errorhandler(HTTPException)
+def handle_http_exception(error):
+    return jsonify(error=error.description), error.code
+
+@app.errorhandler(Exception)
+def handle_unexpected_exception(error):
+    app.logger.exception("Erreur inattendue dans l'API Posts.")
+    return jsonify(error="Une erreur interne est survenue."), 500
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000)
+

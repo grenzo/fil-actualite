@@ -39,11 +39,15 @@ def create_post(author_id, content, image_key=None):
     with _db() as conn:
         cursor = conn.execute(
             """INSERT INTO posts (author_id, content, image_key, created_at)
-               VALUES (?, ?, ?, ?)""",
+            VALUES (?, ?, ?, ?)""",
             (author_id, content, image_key, created_at),
         )
         post_id = cursor.lastrowid
-    return get_post(post_id)
+        row = conn.execute("SELECT * FROM posts WHERE id = ?", (post_id,),).fetchone()
+        if row is None:
+            raise RuntimeError("La publication créée est introuvable.")
+        post = dict(row)
+    return post
 
 def get_post(post_id):
     with _db() as conn:

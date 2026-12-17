@@ -4,7 +4,9 @@ from PIL import Image, UnidentifiedImageError
 import os
 import uuid
 from pathlib import Path
+import logging
 
+logger = logging.getLogger(__name__)
 PHOTOS_DIR = Path(os.environ.get("PHOTOS_DIR", "photos"))
 MAX_IMAGE_SIZE = 5 * 1024 * 1024
 MAX_IMAGE_PIXELS = 25_000_000
@@ -67,9 +69,19 @@ def save_image(file):
     PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
     image_path = PHOTOS_DIR / image_key
 
-    with image_path.open("xb") as image_file:
-        image_file.write(data)
+    file_created = False
+    try:
+        with image_path.open("xb") as image_file:
+            file_created = True
+            image_file.write(data)
 
+    except OSError:
+        if file_created:
+            try:
+                image_path.unlink(missing_ok=True)
+            except OSError:
+                logger.exception("Impossible de supprimer le fichier image incomplet.")
+        raise
     return image_key
 
 
