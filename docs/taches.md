@@ -25,7 +25,7 @@ Ces règles sont fixées par la partie 3 dès la première séance, pour que les
 
 ## Partie 1 : Alex (UI, Users, sécurité)
 
-L'implémentation locale est disponible sur `develop`, avec les contrats documentés dans [architecture.md](architecture.md). Les cases cochées correspondent au code couvert par les tests ; la relecture et la fusion restent à effectuer selon l'organisation de l'équipe. Users, UI et Feed sont vérifiés ensemble ; publications et photos sont vérifiées avec le simulateur du contrat Posts, à remplacer pour la validation finale avec Felipe. La préparation AWS est dans [securite.md](securite.md), sans déploiement.
+Implémentation locale terminée et testée avec les quatre vrais services. L'adaptateur DynamoDB de Users a été ajouté pendant l'intégration ; la sécurisation AWS est intégrée au Terraform de `infra/`.
 
 ### Users
 
@@ -52,7 +52,7 @@ L'implémentation locale est disponible sur `develop`, avec les contrats documen
 
 - [x] Protéger les formulaires contre le CSRF.
 - [x] Lire tous les secrets dans les variables d'environnement, rien en dur.
-- [ ] Palier cloud : secret JWT dans Secrets Manager ou SSM, rôle IAM minimal par service, groupes de sécurité qui n'exposent que UI derrière le répartiteur de charge.
+- [x] Palier cloud : secret JWT dans Secrets Manager ou SSM, rôle IAM minimal par service, groupes de sécurité qui n'exposent que UI derrière le répartiteur de charge.
 
 **Résultat à vérifier :** je m'inscris, je me connecte, je change mon mot de passe et je me déconnecte, uniquement via `localhost:8000`.
 
@@ -60,25 +60,27 @@ L'implémentation locale est disponible sur `develop`, avec les contrats documen
 
 ### Publications
 
-- [ ] Créer l'application Flask, son `Dockerfile` et `storage.py` avec la table `posts` (SQLite).
-- [ ] Intégrer `auth.py` fourni par Alex. En attendant, générer un jeton de test avec le même `JWT_SECRET`.
-- [ ] `POST /posts` : l'auteur vient du jeton, jamais du corps de la requête. Vérifier la longueur du texte.
-- [ ] `GET /posts?authors=1,2&limit=50` : publications triées de la plus récente à la plus ancienne, `limit` plafonné.
-- [ ] Indiquer dans chaque publication si elle a une photo, pour que UI sache l'afficher.
-- [ ] Prévenir Enzo dès que `GET /posts?authors=` est utilisable, car l'étape D en dépend.
+Première version livrée par Felipe sur `posts_photos`, puis réécrite pendant l'intégration sur la structure commune (paquet, `create_app()`, tests pytest), en conservant sa validation des images.
+
+- [x] Créer l'application Flask, son `Dockerfile` et `storage.py` avec la table `posts` (SQLite).
+- [x] Intégrer `auth.py` fourni par Alex. En attendant, générer un jeton de test avec le même `JWT_SECRET`.
+- [x] `POST /posts` : l'auteur vient du jeton, jamais du corps de la requête. Vérifier la longueur du texte.
+- [x] `GET /posts?authors=1,2&limit=50` : publications triées de la plus récente à la plus ancienne, `limit` plafonné.
+- [x] Indiquer dans chaque publication si elle a une photo, pour que UI sache l'afficher.
+- [x] Prévenir Enzo dès que `GET /posts?authors=` est utilisable, car l'étape D en dépend.
 
 ### Photos
 
-- [ ] Accepter une image facultative en `multipart/form-data` dans `POST /posts`.
-- [ ] Limiter les formats (JPEG, PNG, WebP) et la taille (par exemple 5 Mo), renommer le fichier avec un UUID.
-- [ ] Isoler le stockage des photos dans `images.py` : dossier local monté en volume, puis S3.
-- [ ] `GET /posts/{id}/image` : renvoyer la photo avec le bon type MIME.
+- [x] Accepter une image facultative en `multipart/form-data` dans `POST /posts`.
+- [x] Limiter les formats (JPEG, PNG, WebP) et la taille (par exemple 5 Mo), renommer le fichier avec un UUID.
+- [x] Isoler le stockage des photos dans `images.py` : dossier local monté en volume, puis S3.
+- [x] `GET /posts/{id}/image` : renvoyer la photo avec le bon type MIME.
 
 ### Palier cloud : données
 
-- [ ] Adapter `storage.py` de Posts à DynamoDB : clé de partition `author_id`, clé de tri `created_at`.
-- [ ] Passer `images.py` sur un bucket S3 privé avec `boto3`.
-- [ ] Préparer un exemple d'accès DynamoDB et aider Alex et Enzo à adapter leur propre `storage.py`.
+- [x] Adapter `storage.py` de Posts à DynamoDB : clé de partition `author_id`, clé de tri `created_at`.
+- [x] Passer `images.py` sur un bucket S3 privé avec `boto3`.
+- [x] Préparer un exemple d'accès DynamoDB et aider Alex et Enzo à adapter leur propre `storage.py`.
 - [ ] Optionnel : publier un événement « publication créée » vers SQS ou EventBridge, avec Enzo.
 
 **Résultat à vérifier :** je publie un texte avec une photo et je le retrouve sur mon profil, photo comprise.
@@ -103,19 +105,19 @@ L'implémentation locale est disponible sur `develop`, avec les contrats documen
 ### Intégration
 
 - [ ] Relire et fusionner les pull requests, en vérifiant qu'elles respectent les contrats d'[architecture.md](architecture.md).
-- [ ] Écrire un test de bout en bout : deux comptes, une publication, un abonnement, puis le fil.
-- [ ] Vérifier après chaque fusion que `docker compose up` démarre tout et que le parcours complet fonctionne.
-- [ ] Optionnel : GitHub Actions qui construit les images à chaque pull request.
+- [x] Écrire un test de bout en bout : deux comptes, une publication, un abonnement, puis le fil.
+- [x] Vérifier après chaque fusion que `docker compose up` démarre tout et que le parcours complet fonctionne.
+- [x] Optionnel : GitHub Actions qui construit les images à chaque pull request.
 
 ### Palier cloud : déploiement
 
-- [ ] Adapter `storage.py` de Feed à DynamoDB : clé de partition `follower_id`, clé de tri `followed_id`.
-- [ ] Terraform dans `infra/` : dépôts ECR, cluster ECS Fargate, une définition de tâche et un service par composant.
-- [ ] Répartiteur de charge vers UI uniquement, découverte de services (Cloud Map) pour les appels internes.
-- [ ] Tables DynamoDB, bucket S3 et journaux CloudWatch, avec Felipe pour les données et Alex pour les droits IAM.
+- [x] Adapter `storage.py` de Feed à DynamoDB : clé de partition `follower_id`, clé de tri `followed_id`.
+- [x] Terraform dans `infra/` : dépôts ECR, cluster ECS Fargate, une définition de tâche et un service par composant.
+- [x] Répartiteur de charge vers UI uniquement, découverte de services (Cloud Map) pour les appels internes.
+- [x] Tables DynamoDB, bucket S3 et journaux CloudWatch, avec Felipe pour les données et Alex pour les droits IAM.
 - [ ] Optionnel : Feed consomme les événements de Posts et prépare les fils à l'avance.
 
-**Résultat à vérifier :** je suis un autre utilisateur et mon accueil affiche ses publications dans l'ordre, en local puis sur AWS.
+**Résultat à vérifier :** je suis un autre utilisateur et mon accueil affiche ses publications dans l'ordre, en local puis sur AWS. Le Terraform est validé (`terraform validate`) mais n'a pas encore été appliqué sur un compte AWS.
 
 ## Dépendances entre les parties
 

@@ -81,7 +81,9 @@ Le JWT utilise HS256 et `JWT_SECRET` (au moins 32 octets aléatoires). `sub` est
 
 `GET /posts` renvoie `{"posts": [...]}`. Chaque publication contient au moins `id`, `author_id`, `content`, `has_image` et `created_at` (ISO 8601 en UTC). Feed s'appuie sur ce format.
 
-`POST /posts` reçoit un formulaire `multipart/form-data` : champ `content` (1 à 5 000 caractères) et fichier `photo` facultatif (JPEG, PNG ou WebP, au plus 5 Mio). La réponse attendue est `201` avec `{"post": {...}}`. L'auteur provient exclusivement du JWT. UI transmet le fichier ; Posts reste responsable de vérifier son contenu réel, de le renommer et de le stocker. `GET /posts/{id}/image` renvoie des octets avec le type MIME de l'image, ou `404` sans photo.
+`POST /posts` reçoit un formulaire `multipart/form-data` : champ `content` (1 à 5 000 caractères après suppression des espaces de bord) et fichier `photo` facultatif (JPEG, PNG ou WebP, au plus 5 Mo et 25 mégapixels). La réponse est `201` avec `{"post": {...}}` et l'en-tête `Location`. L'auteur provient exclusivement du JWT. Posts reconnaît le format à la signature du fichier, puis le décode entièrement avec Pillow : un fichier corrompu ou déguisé est refusé avec `400`, sans rien stocker. La photo est enregistrée sous un nom UUID. `GET /posts/{id}/image` renvoie ses octets avec le type MIME de l'image, ou `404` sans photo.
+
+`GET /posts` exige `authors` (1 à 100 identifiants positifs) ; `limit` va de 1 à 100, 50 par défaut. Toute autre valeur renvoie `400`.
 
 ### Feed
 
@@ -96,7 +98,8 @@ Réponses de Feed :
 
 - `PUT` et `DELETE /follows/{user_id}` renvoient `204`. Suivre deux fois le même compte ne change rien ; se suivre soi-même renvoie `400`.
 - `GET /follows` renvoie `{"follows": [2, 5, 9]}`, la liste des identifiants suivis.
-- `GET /feed?limit=50` renvoie `{"posts": [...]}` au format de Posts, du plus récent au plus ancien, ou `503` si Posts ne répond pas dans les 3 secondes.
+- `GET /feed?limit=50` renvoie `{"posts": [...]}` au format de Posts, du plus récent au plus ancien, ou `503` si Posts ne répond pas dans les 3 secondes. `limit` va de 1 à 100.
+- Un compte suit au plus 100 comptes, la limite d'auteurs de `GET /posts` ; au-delà, `PUT /follows/{user_id}` renvoie `400`.
 
 Tous les services exposent aussi `GET /health`, sans authentification, pour les vérifications de santé.
 
@@ -130,13 +133,15 @@ Posts.posts     id, author_id, content, image_key, created_at
 Feed.follows    follower_id, followed_id, created_at
 ```
 
-Pour DynamoDB, les tables seront conçues à partir de ces accès :
+Chaque `storage.py` propose deux classes de même interface : SQLite en local, DynamoDB sur AWS. La variable `USERS_TABLE`, `POSTS_TABLE` ou `FEED_TABLE` choisit DynamoDB ; de même, `PHOTOS_BUCKET` fait passer `posts/images.py` du dossier local à S3.
 
-| Service | Accès principal | Remarque |
+| Table | Clés | Accès |
 | --- | --- | --- |
-| Users | Par `id` et par `username` | Index secondaire pour la connexion |
-| Posts | Par `author_id`, trié par `created_at` | Clé de partition et clé de tri |
-| Feed | Par `follower_id` | Clé composée avec `followed_id` |
+| Users | `pk` seule : `user#<id>`, `username#<nom>`, `email#<adresse>`, `counter` | Création en transaction : le profil et les réservations du nom et de l'e-mail sont écrits ensemble ou pas du tout, ce qui garantit l'unicité. Identifiants issus d'un compteur atomique. Recherche par `Scan` filtré, borné à 50 résultats |
+| Posts | Partition `author_id`, tri `created_at` ; index `by-id` sur `id` | Une requête par auteur, triée par date, puis fusion ; l'index sert à retrouver la photo d'une publication. Identifiant numérique : millisecondes depuis 2020 suivies de 20 bits aléatoires |
+| Feed | Partition `follower_id`, tri `followed_id` | Une requête lit tous les abonnements d'un compte ; la clé composée rend « suivre » idempotent |
+
+Les photos sont stockées dans un bucket S3 privé, sous le préfixe `photos/`. Seul Posts y accède ; UI relaie les octets au navigateur.
 
 ## Version AWS
 
@@ -166,7 +171,7 @@ flowchart LR
     Q -.-> F
 ```
 
-Le répartiteur de charge et le schéma final sont à confirmer selon les consignes du cours.
+Cette architecture est décrite dans `infra/` (voir [infra/README.md](../infra/README.md)). Les appels internes passent par la découverte de services Cloud Map (`http://posts.fil-actualite.internal:5000`, etc.). La version événementielle avec SQS reste optionnelle.
 
 ## Évolution du fil
 

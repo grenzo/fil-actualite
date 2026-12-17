@@ -4,69 +4,38 @@ Projet de Cloud Computing, Polytech 2026-2027.
 
 Application de type réseau social, découpée en microservices : un utilisateur crée un compte, publie des textes et des photos, suit d'autres utilisateurs et consulte leurs publications dans un fil.
 
-> **État du projet :** Users, UI et Feed sont implémentés. L'inscription, la connexion, les mots de passe et les pages sont utilisables. Posts reste un squelette : une simulation séparée permet de vérifier le parcours publications/photos en attendant son implémentation.
+> **État du projet :** la première version fonctionne de bout en bout en local avec les quatre vrais services (comptes, publications avec photo, abonnements, fil). Chaque service sait aussi utiliser DynamoDB et S3, et `infra/` décrit le déploiement complet sur AWS (ECS Fargate, répartiteur de charge, Cloud Map, Secrets Manager).
 
-## Périmètre réalisé par Alex
-
-Cette implémentation est livrée sur la branche `develop`, en attente de relecture et de fusion. Pour la tester depuis un clone du dépôt, se placer sur cette branche avec `git switch develop`.
-
-| Point prévu | Ce qui est livré | État de validation |
+| Partie | Contenu | État |
 | --- | --- | --- |
-| 1. Développer Users | Inscription, connexion, JWT, changement de mot de passe, profils, recherche et SQLite | Implémenté et testé avec le vrai service Users |
-| 2. Fournir l'authentification commune | Source `users/auth.py`, copies identiques dans UI, Posts et Feed, outil de synchronisation | Compatibilité vérifiée avec Feed ; les copies sont disponibles dans le dépôt |
-| 3. Construire l'interface | Pages de compte, fil, profils, recherche, abonnements, publication et relais des photos | Implémenté ; les scénarios de publications/photos utilisent Posts simulé |
-| 4. Brancher et tester les API ensemble | Appels HTTP réels de UI vers Users, Feed et les routes prévues pour Posts ; scénario à deux comptes | Validé avec Users et Feed réels et Posts simulé ; à revérifier avec l'API de Felipe |
-
-La sécurité locale (hachage, JWT, CSRF, cookies, secrets et limites des appels HTTP) est implémentée. La sécurisation AWS est préparée par des explications et des modèles IAM/ECS, mais n'est pas déployée. Le passage à DynamoDB, le déploiement cloud, la relecture par un autre membre et la fusion restent à effectuer selon [l'organisation de l'équipe](docs/organisation.md).
-
-Le suivi détaillé des tâches est dans [la partie 1 de taches.md](docs/taches.md#partie-1--alex-ui-users-sécurité). Les cases cochées y désignent l'implémentation et ses tests, sans remplacer la validation finale avec les services réels ni la relecture.
+| UI, Users, sécurité (Alex) | Pages, comptes, JWT, CSRF, cookies, relais des photos | Fait, testé ; adaptateur DynamoDB de Users ajouté |
+| Posts, photos (Felipe) | Publications, validation réelle des images, stockage local ou S3 | Fait, testé, réécrit sur la structure commune |
+| Feed, infrastructure, intégration (Enzo) | Abonnements, fil, Compose, Terraform, CI | Fait, testé ; Terraform validé, pas encore appliqué |
 
 ## Lancer le projet
 
-Il faut Python 3.11 ou 3.12, Docker et Docker Compose. Les commandes suivantes s'exécutent depuis la racine du dépôt.
+Il faut Docker et Docker Compose, et Python 3.11 ou 3.12 pour générer la configuration. Depuis la racine du dépôt :
 
 ```bash
 python tools/configure.py
-docker compose -p fil-actualite-dev up --build
+docker compose up --build
 ```
 
-L'application est sur <http://localhost:8000>, seul port exposé, lié à la boucle locale. Le nom de projet `fil-actualite-dev` est conservé dans les commandes pour réutiliser les mêmes conteneurs et volumes. `docker compose -p fil-actualite-dev down` arrête les conteneurs en conservant les bases et les photos. Le générateur crée deux secrets différents dans `.env`, ignoré par Git, et préserve tout fichier existant. Si `.env` provient de l'ancien socle, ajouter aussi `UI_SECRET_KEY` avec une valeur aléatoire indépendante d'au moins 32 octets.
+L'application est sur <http://localhost:8000>, seul port exposé, lié à la boucle locale. `docker compose down` arrête les conteneurs en conservant les bases et les photos ; ajouter `-v` efface aussi les volumes. Le générateur crée deux secrets différents dans `.env`, ignoré par Git, et préserve tout fichier existant. Si `.env` provient de l'ancien socle, ajouter `UI_SECRET_KEY` avec une valeur aléatoire indépendante d'au moins 32 octets.
 
-Avec cette composition standard, les comptes fonctionnent ; les pages qui interrogent les publications nécessitent le vrai service Posts. Pour essayer tout le parcours dès maintenant, choisir plutôt la composition de démonstration ci-dessous. Ne pas lancer deux compositions sur le même port.
-
-Chaque service écoute sur le port `5000` dans son conteneur et conserve `GET /health`. Users isole sa base dans `storage.py` ; UI n'a aucune base métier. `users/auth.py` est la source du contrat JWT commun aux quatre services. `python tools/sync_auth.py --check` vérifie les copies ; sans `--check`, la commande les synchronise.
-
-### Essayer les publications avant la disponibilité de Posts
-
-```bash
-docker compose -p fil-actualite-dev -f docker-compose.yml -f docker-compose.demo.yml up --build
-```
-
-Cette commande utilise les vrais services Users, UI et Feed, et le contrat Posts simulé dans `tests/fixtures/`. Créer deux comptes dans le navigateur, publier avec le second, puis le suivre avec le premier : la publication et sa photo apparaissent dans le fil. Les publications simulées sont en mémoire et disparaissent au redémarrage de Posts. Les comptes et les abonnements restent dans leurs volumes SQLite.
-
-Quand l'API de Posts est disponible, arrêter cette composition et relancer **sans** `docker-compose.demo.yml`. UI utilise déjà les routes réelles et les formats décrits dans [architecture.md](docs/architecture.md) ; aucun mode fictif n'est intégré au code de l'interface.
+Chaque service est un paquet Python (`app.py` avec `create_app()`, `storage.py`, `auth.py`), écoute sur le port `5000` dans son conteneur, tourne sans root et expose `GET /health`. `users/auth.py` est la source du contrat JWT commun ; `python tools/sync_auth.py --check` vérifie ses copies, sans `--check` la commande les synchronise.
 
 ### Vérification manuelle
 
-Utiliser la composition de démonstration tant que Posts n'est pas livré. Vérifier d'abord que les quatre services sont indiqués `healthy` :
-
-```bash
-docker compose -p fil-actualite-dev -f docker-compose.yml -f docker-compose.demo.yml ps
-```
-
-1. Sur <http://localhost:8000/register>, créer un compte A avec un nom disponible, une adresse e-mail et un mot de passe de 12 à 128 caractères. Se connecter : le fil authentifié doit apparaître.
-2. Ouvrir « Mot de passe ». Vérifier qu'un ancien mot de passe incorrect est refusé, puis enregistrer un nouveau mot de passe avec l'ancien correct. Se déconnecter : l'ancien mot de passe doit être refusé à la connexion, le nouveau doit fonctionner.
-3. Se déconnecter, créer un compte B avec un autre nom et un autre e-mail, puis se connecter avec B. Publier un texte avec une photo JPEG, PNG ou WebP de moins de 5 Mio, puis un second texte. Retrouver les deux publications et la photo sur le profil de B.
-4. Revenir au compte A. Dans « Explorer », rechercher B, ouvrir son profil et cliquer sur « Suivre ». Vérifier que B apparaît dans « Mes abonnements » et que son profil propose « Ne plus suivre ».
-5. Revenir à « Mon fil ». Vérifier le nom de B, les deux textes dans l'ordre du plus récent au plus ancien et l'affichage de la photo.
-6. Cliquer sur « Ne plus suivre » depuis le profil de B. Vérifier que B disparaît des abonnements et que ses publications ne sont plus affichées dans le fil de A.
-7. Se déconnecter, puis ouvrir <http://localhost:8000/> : l'accès doit rediriger vers la connexion.
-
-Les tests automatiques complètent ce parcours : doublons de comptes, validation des champs, absence de fuite des hachages, jetons invalides ou expirés, protection CSRF, échappement des textes, erreurs des services et délais HTTP. Ils utilisent des comptes et des bases temporaires distincts des comptes créés dans le navigateur.
+1. Sur <http://localhost:8000/register>, créer un compte A (mot de passe de 12 à 128 caractères), puis se connecter : le fil authentifié apparaît.
+2. Dans « Mot de passe », vérifier qu'un ancien mot de passe incorrect est refusé, puis changer le mot de passe. Après déconnexion, seul le nouveau fonctionne.
+3. Se déconnecter, créer un compte B et publier un texte avec une photo JPEG, PNG ou WebP de moins de 5 Mo, puis un second texte. Les deux apparaissent sur le profil de B, avec la photo.
+4. Revenir sur A, rechercher B dans « Explorer » et cliquer sur « Suivre ». B apparaît dans « Mes abonnements ».
+5. Dans « Mon fil », les deux textes de B apparaissent du plus récent au plus ancien, avec la photo.
+6. « Ne plus suivre » B : ses publications disparaissent du fil de A.
+7. Après déconnexion, <http://localhost:8000/> redirige vers la connexion.
 
 ### Tests
-
-Avec Python 3.11 ou 3.12, depuis la racine :
 
 ```bash
 python -m venv .venv
@@ -75,23 +44,35 @@ python -m venv .venv
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
 python tools/sync_auth.py --check
-python -m ruff check users ui tests tools --select E4,E7,E9,F
 ```
 
-Les tests couvrent Users, la sécurité de UI, Feed et un parcours HTTP complet. Ce dernier démarre quatre processus isolés avec des bases temporaires et Posts simulé ; il n'utilise ni les comptes ni les volumes Docker locaux. Les tests de Feed existants restent exécutés.
+Les tests couvrent les quatre services avec des bases temporaires, les variantes DynamoDB et S3 (simulées avec `moto`, sans compte AWS) et un parcours HTTP complet : quatre vrais services démarrés dans des processus séparés, deux comptes, publications avec photo, abonnement, fil, désabonnement, changement de mot de passe. La CI GitHub Actions lance ces tests, construit les quatre images, démarre la composition et valide le Terraform à chaque pull request.
 
 ### Configuration
 
-| Variable | Usage |
-| --- | --- |
-| `JWT_SECRET` | Secret HS256 commun, au moins 32 octets aléatoires |
-| `UI_SECRET_KEY` | Secret indépendant pour la session et le CSRF de UI |
-| `USERS_URL`, `POSTS_URL`, `FEED_URL` | Adresses internes des API, jamais envoyées au navigateur |
-| `SERVICE_TIMEOUT` | Délai de lecture HTTP de UI, 5 secondes par défaut |
-| `COOKIE_SECURE` | `false` en HTTP local, `true` derrière HTTPS |
-| `DB_PATH` | Fichier SQLite propre à Users ou Feed, configuré par Compose |
+| Variable | Service | Usage |
+| --- | --- | --- |
+| `JWT_SECRET` | Tous | Secret HS256 commun, au moins 32 octets aléatoires |
+| `UI_SECRET_KEY` | UI | Secret indépendant pour la session et le CSRF |
+| `USERS_URL`, `POSTS_URL`, `FEED_URL` | UI, Feed | Adresses internes des API, jamais envoyées au navigateur |
+| `SERVICE_TIMEOUT` | UI | Délai de lecture HTTP, 5 secondes par défaut |
+| `COOKIE_SECURE` | UI | `false` en HTTP local, `true` derrière HTTPS |
+| `DB_PATH` | Users, Posts, Feed | Fichier SQLite, configuré par Compose |
+| `PHOTOS_DIR` | Posts | Dossier des photos, monté en volume |
+| `USERS_TABLE`, `POSTS_TABLE`, `FEED_TABLE` | Users, Posts, Feed | Si définie, le service utilise cette table DynamoDB au lieu de SQLite |
+| `PHOTOS_BUCKET` | Posts | Si définie, les photos vont dans ce bucket S3 au lieu de `PHOTOS_DIR` |
 
-Le lancement ECS et les droits d'accès sont préparés dans [securite.md](docs/securite.md). Le passage au cloud attend la validation locale avec le vrai service Posts, conformément à l'organisation du projet.
+## Déploiement sur AWS
+
+Il faut Terraform 1.11 ou plus, l'AWS CLI configurée et Docker. Le script crée les dépôts ECR, y pousse les quatre images puis déploie le reste :
+
+```bash
+cd infra
+./deploy.sh                                              # compte AWS classique
+./deploy.sh -var lab_role_arn=arn:aws:iam::<compte>:role/LabRole   # AWS Academy
+```
+
+L'adresse de l'application s'affiche à la fin. Le détail (ressources, coûts, HTTPS, suppression) est dans [infra/README.md](infra/README.md). Penser à `terraform destroy` après la démonstration : le répartiteur de charge et la passerelle NAT sont facturés à l'heure.
 
 ## Première version
 
@@ -129,7 +110,7 @@ Deux règles structurent le projet :
 1. Le navigateur accède uniquement à UI.
 2. Chaque microservice accède uniquement à ses propres données. Pour obtenir celles d'un autre service, il passe par son API.
 
-## Stack prévue
+## Stack
 
 | Besoin | En local | Sur AWS |
 | --- | --- | --- |
@@ -137,7 +118,8 @@ Deux règles structurent le projet :
 | Démarrage | Docker Compose | Terraform |
 | Données | SQLite, une base par service | DynamoDB |
 | Photos | Stockage local | S3 |
-| Fil | Appels HTTP entre services | Événements avec SQS ou EventBridge |
+| Secrets | Fichier `.env` | Secrets Manager |
+| Fil | Appels HTTP entre services | Appels HTTP via Cloud Map (événements SQS en option) |
 
 ## Organisation du dépôt
 
@@ -147,8 +129,11 @@ Deux règles structurent le projet :
 ├── users/       API des comptes
 ├── posts/       API des publications
 ├── feed/        API des abonnements et du fil
-├── infra/       Infrastructure Terraform (étape cloud)
+├── infra/       Infrastructure Terraform et script de déploiement
+├── tests/       Tests de chaque service et parcours de bout en bout
+├── tools/       Génération de .env et synchronisation de auth.py
 ├── docs/        Architecture et organisation
+├── .github/     Intégration continue
 ├── docker-compose.yml
 └── .env.example Configuration d'exemple, sans véritable secret
 ```
