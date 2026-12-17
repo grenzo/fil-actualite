@@ -171,6 +171,8 @@ def test_full_browser_journey_through_ui_only(stack):
         )
         search = alex.get(stack + "/search", params={"q": "felipe"}, timeout=8)
         assert search.status_code == 200 and "felipe" in search.text
+        words = alex.get(stack + "/search", params={"q": "DEUXIÈME"}, timeout=8)
+        assert words.status_code == 200 and "Une deuxième nouvelle" in words.text
         assert (
             submit(
                 alex, stack, "/profiles/2", {}, action="/profiles/2/follow"

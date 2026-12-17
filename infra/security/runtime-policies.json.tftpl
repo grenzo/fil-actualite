@@ -10,7 +10,7 @@
   "posts": {
     "Version": "2012-10-17",
     "Statement": [
-      {"Effect": "Allow", "Action": ["dynamodb:PutItem", "dynamodb:Query"], "Resource": ["${posts_table_arn}", "${posts_table_arn}/index/by-id"]},
+      {"Effect": "Allow", "Action": ["dynamodb:PutItem", "dynamodb:Query", "dynamodb:Scan"], "Resource": ["${posts_table_arn}", "${posts_table_arn}/index/by-id"]},
       {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], "Resource": "${photos_bucket_arn}/photos/*"}
     ]
   },

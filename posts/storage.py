@@ -8,10 +8,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import boto3
-from boto3.dynamodb.conditions import Key
+from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import ClientError
 
 FIELDS = ("id", "author_id", "content", "image_key", "created_at")
+
+# Une recherche lit au plus 5 pages DynamoDB (1 Mo chacune), même sans résultat.
+MAX_SCAN_PAGES = 5
 
 
 def now():
@@ -82,6 +85,19 @@ class Posts:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    def search(self, query, limit):
+        # lower() de SQLite ne connaît que l'ASCII : on compare en minuscules Unicode avec Python.
+        with self.connection() as connection:
+            connection.create_function(
+                "unicode_lower", 1, str.lower, deterministic=True
+            )
+            rows = connection.execute(
+                "SELECT * FROM posts WHERE instr(unicode_lower(content), ?) > 0 "
+                "ORDER BY created_at DESC, id DESC LIMIT ?",
+                (query.lower(), limit),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
 
 class DynamoPosts:
     """Table à clé de partition author_id et clé de tri created_at, index by-id sur id."""
@@ -111,6 +127,7 @@ class DynamoPosts:
                 "id": self.new_id(),
                 "author_id": author_id,
                 "content": content,
+                "content_lower": content.lower(),
                 "created_at": now(),
             }
             if image_key:
@@ -141,6 +158,24 @@ class DynamoPosts:
                 Limit=limit,
             )["Items"]
             posts.extend(self._post(item) for item in items)
+        return newest_first(posts, limit)
+
+    def search(self, query, limit):
+        # Pas d'index plein texte dans DynamoDB : Scan filtré, arrêté dès que la limite est atteinte.
+        options = {
+            "FilterExpression": Attr("content_lower").contains(query.lower())
+            | Attr("content").contains(query),
+            "ProjectionExpression": "id, author_id, content, image_key, created_at",
+        }
+        posts = []
+        for _ in range(MAX_SCAN_PAGES):
+            if len(posts) >= limit:
+                break
+            page = self.table.scan(**options)
+            posts.extend(self._post(item) for item in page["Items"])
+            if "LastEvaluatedKey" not in page:
+                break
+            options["ExclusiveStartKey"] = page["LastEvaluatedKey"]
         return newest_first(posts, limit)
 
 

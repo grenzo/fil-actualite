@@ -91,6 +91,20 @@ def create_app(config=None):
         posts = store.by_authors(authors, int(limit))
         return jsonify(posts=[public_post(post) for post in posts])
 
+    @app.get("/posts/search")
+    @require_auth
+    def search_posts():
+        query = request.args.get("q", "").strip()
+        if not 1 <= len(query) <= 64:
+            return jsonify(
+                error="La recherche doit contenir entre 1 et 64 caractères."
+            ), 400
+        limit = request.args.get("limit", "20")
+        if not (limit.isascii() and limit.isdecimal() and 1 <= int(limit) <= MAX_LIMIT):
+            return jsonify(error="limit doit être un entier entre 1 et 100."), 400
+        posts = store.search(query, int(limit))
+        return jsonify(posts=[public_post(post) for post in posts])
+
     @app.get("/posts/<int:post_id>/image")
     @require_auth
     def post_image(post_id):
